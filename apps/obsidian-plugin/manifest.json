@@ -3,7 +3,7 @@
   "name": "Jian",
   "version": "0.1.4",
   "minAppVersion": "1.13.0",
-  "description": "Capture cross-paragraph highlights to your daily note or any note with exact source links.",
+  "description": "Capture cross-paragraph highlights to your daily note or any note with exact source links (笺).",
   "author": "lovedebug",
   "authorUrl": "https://github.com/lovedebug",
   "isDesktopOnly": false
