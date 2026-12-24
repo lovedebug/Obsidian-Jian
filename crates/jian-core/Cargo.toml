@@ -2,7 +2,7 @@
 name = "jian-core"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 repository.workspace = true
 description = "Core Markdown highlight, anchor, template, and deduplication engine for Jian (笺)."
 

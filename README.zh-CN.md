@@ -1,0 +1,78 @@
+<p align="center">
+  <img src="docs/assets/jian-icon.png" alt="笺 (Jian)" width="112" />
+</p>
+
+<h1 align="center">笺（Jian）</h1>
+
+<p align="center">
+  <strong>留存灵感，保留出处。</strong><br />
+  在 Obsidian 里阅读文章时，一键高亮并摘录到今日日记或指定笔记，随时点一下就能跳回原文精确位置。
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> · <strong>简体中文</strong>
+</p>
+
+---
+
+## 它是做什么的？
+
+当你在 Obsidian 里阅读剪藏文章、读书笔记或资料时，**笺（Jian）** 可以帮你顺手把好内容存下来：
+
+- **支持跨段高亮**：不管选中一句话，还是跨好几段、列表、引用块，都能一次干净高亮，不破坏原文排版。
+- **原文干干净净**：默认只在原文加上普通 `==高亮==`，不会到处塞入碍眼的 `^a83f21` 编号。
+- **一键跳回原文**：每条摘录都会附带来源链接，点击「定位原文」就能直接打开原文章并定位到你当初划的那几段。
+- **自动防重复**：同一段内容在当天不小心摘录两次，不会产生重复记录。
+- **全场景可用**：编辑模式、阅读模式都支持；电脑端和手机端通用；界面语言自动跟随 Obsidian 切换中英文。
+
+## 怎么用？
+
+### 1. 绑定一个顺手的快捷键（推荐）
+
+打开 **设置 → Jian → 打开快捷键设置**，把 `Ctrl + Shift + H`（Mac 为 `Cmd + Shift + H`）绑定到你喜欢的命令：
+
+- **高亮并摘录到今日日记**：按一下，直接高亮原文并静默写入今日日记。
+- **仅高亮选中内容**：按一下，高亮原文并在旁边弹出极简小菜单，让你选存到今日日记还是其他笔记。
+
+### 2. 零打扰的快捷小弹框
+
+平时划选文字复制、删改都不会弹窗打扰。只有在下面两种情况才会弹出极简菜单：
+
+- **右键点击已有的高亮文字**；
+- **执行「仅高亮选中内容」命令后**。
+
+在弹框里：
+- 点 **今日日记**，直接归档到今天的日记（自动跟随你的 Obsidian 内置日记设置）。
+- 点 **指定笔记**，搜索并选择任意一篇笔记写入。
+- 点右侧的 **图钉图标**，可以把常用笔记设为「默认笔记」，以后一点直达；随时点右侧的 **切换图标** 也能临时换别的笔记。
+
+### 3. 写入后的效果
+
+```markdown
+## Reading Highlights
+
+### AI Agent Architecture
+
+- The ability to use tools effectively is a fundamental characteristic of an autonomous agent.
+
+  Source: [[Clippings/AI Agent Architecture|AI Agent Architecture]] · [定位原文](<obsidian://jian?...>)
+```
+
+点击 **定位原文** 即可直接跳回原文高亮处；你还可以在 **设置 → Jian** 中自由修改归档标题和摘录排版模板，并实时预览效果。
+
+## 如何安装
+
+### 手动安装
+
+1. 前往 [GitHub Releases](https://github.com/lovedebug/Obsidian-Jian/releases) 下载最新版本的 `main.js`、`manifest.json`、`styles.css` 三个文件。
+2. 将它们放到你的库目录：`<你的 Vault>/.obsidian/plugins/jian/`。
+3. 重启 Obsidian，在 **设置 → 第三方插件** 中启用 **Jian** 即可。
+
+### 通过 BRAT 安装
+
+1. 在 Obsidian 社区插件市场安装 **BRAT**。
+2. 在 BRAT 中添加测试仓库：`lovedebug/Obsidian-Jian`。
+
+## 开源协议
+
+本项目采用 [MIT + No Capture License (MITNC-1.1)](LICENSE) 协议。
