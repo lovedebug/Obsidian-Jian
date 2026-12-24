@@ -1,6 +1,6 @@
 {
   "name": "obsidian-jian-workspace",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Jian (笺) - Local-first knowledge capture plugin for Obsidian",
   "workspaces": [
@@ -23,9 +23,9 @@
     "@types/node": "^22.15.3",
     "esbuild": "^0.25.2",
     "eslint": "^9.25.1",
-    "eslint-plugin-obsidianmd": "^0.1.9",
+    "eslint-plugin-obsidianmd": "^0.6.0",
     "jsdom": "^26.1.0",
-    "obsidian": "^1.8.7",
+    "obsidian": "^1.16.0",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.31.1",
     "vitest": "^3.1.2"

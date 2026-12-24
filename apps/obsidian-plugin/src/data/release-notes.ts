@@ -12,6 +12,22 @@ export interface ReleaseNoteEntry {
  */
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '0.1.1',
+    date: '2026-12-24',
+    highlights: {
+      en: [
+        'Adopted Obsidian 1.13+ declarative settings with native file/folder pickers and global Settings Search support.',
+        'Updated minAppVersion to 1.13.0 and aligned all APIs with the latest Obsidian guidelines.',
+        'Improved cross-window DOM safety and added GitHub build provenance attestations to releases.',
+      ],
+      zh: [
+        '升级至 Obsidian 1.13+ 新版声明式设置接口，配备原生文件/目录选择器，所有设置项均支持 Obsidian 全局设置搜索。',
+        '同步升级最低兼容版本至 1.13.0，全面适配新版官方 API 规范。',
+        '增强多窗口 DOM 类型安全，并为自动发版产物加入 GitHub 构建溯源签名。',
+      ],
+    },
+  },
+  {
     version: '0.1.0',
     date: '2026-12-24',
     highlights: {

@@ -1,8 +1,8 @@
 {
   "id": "jian",
   "name": "Jian",
-  "version": "0.1.0",
-  "minAppVersion": "1.5.0",
+  "version": "0.1.1",
+  "minAppVersion": "1.13.0",
   "description": "Capture cross-paragraph highlights to your daily note or any note with exact source links.",
   "author": "lovedebug",
   "authorUrl": "https://github.com/lovedebug",

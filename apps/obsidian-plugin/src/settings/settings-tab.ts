@@ -1,9 +1,16 @@
-import { App, Notice, Plugin, PluginSettingTab, Setting, moment, setIcon } from 'obsidian';
+import {
+  App,
+  Notice,
+  Plugin,
+  PluginSettingTab,
+  SettingDefinitionItem,
+  setIcon,
+} from 'obsidian';
 
+import { currentClock } from '../services/daily-note-service';
 import { t } from '../services/i18n';
 import { renderTemplatePreviewWasm } from '../services/wasm-bridge';
 import { JIAN_ICON_ID } from '../ui/icons';
-import { promptForTargetNote } from '../ui/note-suggester';
 import { AnchorMode, DEFAULT_EXCERPT_TEMPLATE, DEFAULT_SETTINGS, MarginSettings } from './types';
 
 export interface MarginSettingsPlugin extends Plugin {
@@ -38,7 +45,11 @@ export function openHotkeysForJian(app: App): void {
   new Notice(t('notice.hotkeysHint'));
 }
 
+type SettingKey = keyof MarginSettings;
+
 export class MarginSettingTab extends PluginSettingTab {
+  private previewCodeEl: HTMLElement | null = null;
+
   constructor(
     app: App,
     private readonly plugin: MarginSettingsPlugin,
@@ -46,329 +57,314 @@ export class MarginSettingTab extends PluginSettingTab {
     super(app, plugin);
   }
 
-  display(): void {
-    const { containerEl } = this;
-    containerEl.empty();
-    containerEl.addClass('margin-settings-root');
+  getControlValue(key: string): unknown {
+    return this.plugin.settings[key as SettingKey];
+  }
 
-    // Brand Header Banner
-    const banner = containerEl.createDiv({ cls: 'margin-settings-banner' });
-    const bannerLeft = banner.createDiv({ cls: 'margin-settings-banner-left' });
-    const iconBadge = bannerLeft.createDiv({ cls: 'margin-settings-banner-icon' });
-    setIcon(iconBadge, JIAN_ICON_ID);
+  async setControlValue(key: string, value: unknown): Promise<void> {
+    const settingKey = key as SettingKey;
+    const settings = this.plugin.settings as unknown as Record<string, unknown>;
+    settings[settingKey] = typeof value === 'string' && key !== 'excerptTemplate' && key !== 'sectionHeading' && key !== 'linkAlias' && key !== 'sourceFolderWhitelist'
+      ? value.trim()
+      : value;
+    await this.plugin.saveSettings();
 
-    const titleGroup = bannerLeft.createDiv({ cls: 'margin-settings-banner-text' });
-    titleGroup.createDiv({
-      cls: 'margin-settings-banner-title',
-      text: t('settings.banner.title'),
-    });
-    titleGroup.createDiv({
-      cls: 'margin-settings-banner-subtitle',
-      text: t('settings.banner.subtitle'),
-    });
+    if (settingKey === 'anchorMode') {
+      this.update();
+    }
+    if (
+      settingKey === 'excerptTemplate' ||
+      settingKey === 'anchorMode' ||
+      settingKey === 'includeFileLink' ||
+      settingKey === 'linkAlias'
+    ) {
+      void this.refreshPreview();
+    }
+  }
 
-    const versionBtn = banner.createEl('button', {
-      cls: 'margin-settings-version-pill',
-      text: `v${this.plugin.manifest.version}`,
-      attr: {
-        type: 'button',
-        'aria-label': t('settings.banner.changelogTooltip'),
-        title: t('settings.banner.changelogTooltip'),
+  getSettingDefinitions(): SettingDefinitionItem<SettingKey>[] {
+    return [
+      {
+        name: t('settings.banner.title'),
+        searchable: false,
+        render: (setting) => {
+          const el = setting.settingEl;
+          el.empty();
+          el.addClass('margin-settings-banner-row');
+          const banner = el.createDiv({ cls: 'margin-settings-banner' });
+          const bannerLeft = banner.createDiv({ cls: 'margin-settings-banner-left' });
+          const iconBadge = bannerLeft.createDiv({ cls: 'margin-settings-banner-icon' });
+          setIcon(iconBadge, JIAN_ICON_ID);
+
+          const titleGroup = bannerLeft.createDiv({ cls: 'margin-settings-banner-text' });
+          titleGroup.createDiv({
+            cls: 'margin-settings-banner-title',
+            text: t('settings.banner.title'),
+          });
+          titleGroup.createDiv({
+            cls: 'margin-settings-banner-subtitle',
+            text: t('settings.banner.subtitle'),
+          });
+
+          const versionBtn = banner.createEl('button', {
+            cls: 'margin-settings-version-pill',
+            text: `v${this.plugin.manifest.version}`,
+            attr: {
+              type: 'button',
+              'aria-label': t('settings.banner.changelogTooltip'),
+              title: t('settings.banner.changelogTooltip'),
+            },
+          });
+          versionBtn.addEventListener('click', () => {
+            this.plugin.openReleaseNotes();
+          });
+        },
       },
-    });
-    versionBtn.addEventListener('click', () => {
-      this.plugin.openReleaseNotes();
-    });
+      {
+        type: 'group',
+        heading: t('settings.heading.general'),
+        items: [
+          {
+            name: t('settings.hotkey.name'),
+            desc: t('settings.hotkey.desc'),
+            action: () => {
+              openHotkeysForJian(this.app);
+            },
+          },
+          {
+            name: t('settings.popup.name'),
+            desc: t('settings.popup.desc'),
+            control: {
+              type: 'toggle',
+              key: 'showSelectionPopup',
+              defaultValue: DEFAULT_SETTINGS.showSelectionPopup,
+            },
+          },
+          {
+            name: t('settings.defaultNote.name'),
+            desc: t('settings.defaultNote.desc'),
+            control: {
+              type: 'file',
+              key: 'defaultTargetNote',
+              defaultValue: DEFAULT_SETTINGS.defaultTargetNote,
+              placeholder: t('settings.defaultNote.empty'),
+              filter: (file) => file.extension === 'md',
+            },
+          },
+          {
+            name: t('settings.autoCreateDaily.name'),
+            desc: t('settings.autoCreateDaily.desc'),
+            control: {
+              type: 'toggle',
+              key: 'autoCreateDailyNote',
+              defaultValue: DEFAULT_SETTINGS.autoCreateDailyNote,
+            },
+          },
+          {
+            name: t('settings.sectionHeading.name'),
+            desc: t('settings.sectionHeading.desc'),
+            control: {
+              type: 'text',
+              key: 'sectionHeading',
+              defaultValue: DEFAULT_SETTINGS.sectionHeading,
+              placeholder: DEFAULT_SETTINGS.sectionHeading,
+            },
+          },
+          {
+            name: t('settings.template.name'),
+            desc: t('settings.template.desc'),
+            control: {
+              type: 'textarea',
+              key: 'excerptTemplate',
+              defaultValue: DEFAULT_EXCERPT_TEMPLATE,
+              placeholder: DEFAULT_EXCERPT_TEMPLATE,
+              rows: 4,
+            },
+          },
+          {
+            name: t('settings.template.preview'),
+            searchable: false,
+            render: (setting) => {
+              const el = setting.settingEl;
+              el.empty();
+              el.addClass('margin-template-preview-row');
+              const previewWrap = el.createDiv({ cls: 'margin-template-preview-wrap' });
+              const previewHeader = previewWrap.createDiv({
+                cls: 'margin-template-preview-header',
+              });
+              previewHeader.createSpan({
+                cls: 'margin-template-preview-title',
+                text: t('settings.template.preview'),
+              });
+              const resetBtn = previewHeader.createEl('button', {
+                cls: 'margin-template-reset-btn',
+                text: t('settings.template.reset'),
+                attr: { type: 'button' },
+              });
+              resetBtn.addEventListener('click', () => {
+                void this.setControlValue('excerptTemplate', DEFAULT_EXCERPT_TEMPLATE).then(() => {
+                  this.update();
+                });
+              });
+              this.previewCodeEl = previewWrap.createEl('pre', { cls: 'margin-template-preview' });
+              void this.refreshPreview();
+              return () => {
+                this.previewCodeEl = null;
+              };
+            },
+          },
+        ],
+      },
+      {
+        type: 'page',
+        name: t('settings.advanced.summary'),
+        items: [
+          {
+            type: 'group',
+            items: [
+              {
+                name: t('settings.anchorMode.name'),
+                desc: t('settings.anchorMode.desc'),
+                control: {
+                  type: 'dropdown',
+                  key: 'anchorMode',
+                  defaultValue: DEFAULT_SETTINGS.anchorMode,
+                  options: {
+                    'text-quote': t('settings.anchorMode.textQuote'),
+                    'block-id': t('settings.anchorMode.blockId'),
+                  } satisfies Record<AnchorMode, string>,
+                },
+              },
+              {
+                name: t('settings.includeFileLink.name'),
+                desc: t('settings.includeFileLink.desc'),
+                visible: () => this.plugin.settings.anchorMode === 'text-quote',
+                control: {
+                  type: 'toggle',
+                  key: 'includeFileLink',
+                  defaultValue: DEFAULT_SETTINGS.includeFileLink,
+                },
+              },
+              {
+                name: t('settings.linkAlias.name'),
+                desc: t('settings.linkAlias.desc'),
+                control: {
+                  type: 'text',
+                  key: 'linkAlias',
+                  defaultValue: DEFAULT_SETTINGS.linkAlias,
+                  placeholder:
+                    this.plugin.settings.anchorMode === 'block-id'
+                      ? t('link.source')
+                      : t('link.locate'),
+                },
+              },
+              {
+                name: t('settings.dailyFolder.name'),
+                desc: t('settings.dailyFolder.desc'),
+                control: {
+                  type: 'folder',
+                  key: 'dailyNoteFolder',
+                  defaultValue: DEFAULT_SETTINGS.dailyNoteFolder,
+                  placeholder: 'Daily',
+                },
+              },
+              {
+                name: t('settings.dailyFormat.name'),
+                desc: t('settings.dailyFormat.desc'),
+                control: {
+                  type: 'text',
+                  key: 'dailyNoteFormat',
+                  defaultValue: DEFAULT_SETTINGS.dailyNoteFormat,
+                  placeholder: t('settings.dailyFormat.placeholder'),
+                },
+              },
+              {
+                name: t('settings.dailyTemplate.name'),
+                desc: t('settings.dailyTemplate.desc'),
+                control: {
+                  type: 'file',
+                  key: 'dailyNoteTemplate',
+                  defaultValue: DEFAULT_SETTINGS.dailyNoteTemplate,
+                  placeholder: 'Templates/Daily.md',
+                  filter: (file) => file.extension === 'md',
+                },
+              },
+              {
+                name: t('settings.useFrontmatterTitle.name'),
+                desc: t('settings.useFrontmatterTitle.desc'),
+                control: {
+                  type: 'toggle',
+                  key: 'useFrontmatterTitle',
+                  defaultValue: DEFAULT_SETTINGS.useFrontmatterTitle,
+                },
+              },
+              {
+                name: t('settings.whitelist.name'),
+                desc: t('settings.whitelist.desc'),
+                control: {
+                  type: 'textarea',
+                  key: 'sourceFolderWhitelist',
+                  defaultValue: DEFAULT_SETTINGS.sourceFolderWhitelist,
+                  placeholder: t('settings.whitelist.placeholder'),
+                  rows: 3,
+                },
+              },
+              {
+                name: t('settings.releaseNotes.name'),
+                desc: t('settings.releaseNotes.desc'),
+                control: {
+                  type: 'toggle',
+                  key: 'showReleaseNotesOnUpdate',
+                  defaultValue: DEFAULT_SETTINGS.showReleaseNotesOnUpdate,
+                },
+              },
+              {
+                name: t('settings.releaseNotes.button'),
+                action: () => {
+                  this.plugin.openReleaseNotes();
+                },
+              },
+            ],
+          },
+        ],
+      },
+    ];
+  }
 
-    // 1. General everyday settings
-    new Setting(containerEl).setName(t('settings.heading.general')).setHeading();
+  private async refreshPreview(): Promise<void> {
+    const target = this.previewCodeEl;
+    if (!target) return;
 
-    new Setting(containerEl)
-      .setName(t('settings.hotkey.name'))
-      .setDesc(t('settings.hotkey.desc'))
-      .addButton((btn) => {
-        btn
-          .setButtonText(t('settings.hotkey.button'))
-          .setCta()
-          .onClick(() => openHotkeysForJian(this.app));
+    const s = this.plugin.settings;
+    const now = currentClock();
+    const alias =
+      s.linkAlias.trim() ||
+      (s.anchorMode === 'block-id' ? t('link.source') : t('link.locate'));
+    const previewTitle = t('settings.template.previewTitle');
+    const fileLink = `[[Clippings/${previewTitle}|${previewTitle}]]`;
+    const excerptLink = `[${alias}](<obsidian://jian?file=Clippings%2F${encodeURIComponent(previewTitle)}.md&quote=...>)`;
+    const sourceLink =
+      s.anchorMode === 'block-id'
+        ? `[[Clippings/${previewTitle}#^a83f21|${alias}]]`
+        : s.includeFileLink
+          ? `${fileLink} · ${excerptLink}`
+          : excerptLink;
+
+    try {
+      const rendered = await renderTemplatePreviewWasm(s.excerptTemplate, {
+        content: t('settings.template.previewContent'),
+        source_link: sourceLink,
+        file_link: fileLink,
+        excerpt_link: excerptLink,
+        title: previewTitle,
+        section: t('settings.template.previewSection'),
+        block_id: s.anchorMode === 'block-id' ? '^a83f21' : '',
+        date: now.format('YYYY-MM-DD'),
+        time: now.format('HH:mm'),
       });
-
-    new Setting(containerEl)
-      .setName(t('settings.popup.name'))
-      .setDesc(t('settings.popup.desc'))
-      .addToggle((toggle) => {
-        toggle.setValue(this.plugin.settings.showSelectionPopup).onChange((value) => {
-          this.plugin.settings.showSelectionPopup = value;
-          void this.plugin.saveSettings();
-        });
-      });
-
-    const defaultPath = this.plugin.settings.defaultTargetNote.trim();
-    const defaultNoteSetting = new Setting(containerEl)
-      .setName(t('settings.defaultNote.name'))
-      .setDesc(t('settings.defaultNote.desc'));
-
-    const pillEl = defaultNoteSetting.controlEl.createSpan({
-      cls: defaultPath ? 'margin-note-pill' : 'margin-note-pill is-empty',
-      text: defaultPath ? defaultPath.replace(/\.md$/i, '') : t('settings.defaultNote.empty'),
-    });
-    if (defaultPath) {
-      pillEl.setAttr('title', defaultPath);
+      target.setText(rendered);
+    } catch {
+      target.setText(s.excerptTemplate);
     }
-
-    defaultNoteSetting.addButton((btn) => {
-      btn.setButtonText(t('settings.defaultNote.choose')).onClick(() => {
-        void (async () => {
-          const picked = await promptForTargetNote(this.app, null);
-          if (!picked) return;
-          this.plugin.settings.defaultTargetNote = picked.path;
-          await this.plugin.saveSettings();
-          this.display();
-        })();
-      });
-    });
-
-    if (defaultPath) {
-      defaultNoteSetting.addExtraButton((btn) => {
-        btn
-          .setIcon('x')
-          .setTooltip(t('settings.defaultNote.clear'))
-          .onClick(() => {
-            this.plugin.settings.defaultTargetNote = '';
-            void this.plugin.saveSettings().then(() => {
-              this.display();
-            });
-          });
-      });
-    }
-
-    new Setting(containerEl)
-      .setName(t('settings.autoCreateDaily.name'))
-      .setDesc(t('settings.autoCreateDaily.desc'))
-      .addToggle((toggle) => {
-        toggle.setValue(this.plugin.settings.autoCreateDailyNote).onChange((value) => {
-          this.plugin.settings.autoCreateDailyNote = value;
-          void this.plugin.saveSettings();
-        });
-      });
-
-    new Setting(containerEl)
-      .setName(t('settings.sectionHeading.name'))
-      .setDesc(t('settings.sectionHeading.desc'))
-      .addText((text) => {
-        text
-          .setPlaceholder(DEFAULT_SETTINGS.sectionHeading)
-          .setValue(this.plugin.settings.sectionHeading)
-          .onChange((value) => {
-            this.plugin.settings.sectionHeading = value;
-            void this.plugin.saveSettings();
-          });
-      });
-
-    const previewWrap = containerEl.createDiv({ cls: 'margin-template-preview-wrap' });
-    const previewHeader = previewWrap.createDiv({ cls: 'margin-template-preview-header' });
-    previewHeader.createSpan({
-      cls: 'margin-template-preview-title',
-      text: t('settings.template.preview'),
-    });
-    const previewCode = previewWrap.createEl('pre', { cls: 'margin-template-preview' });
-
-    const refreshPreview = async (): Promise<void> => {
-      const s = this.plugin.settings;
-      const now = moment();
-      const alias =
-        s.linkAlias.trim() ||
-        (s.anchorMode === 'block-id' ? t('link.source') : t('link.locate'));
-      const previewTitle = t('settings.template.previewTitle');
-      const fileLink = `[[Clippings/${previewTitle}|${previewTitle}]]`;
-      const excerptLink = `[${alias}](<obsidian://jian?file=Clippings%2F${encodeURIComponent(previewTitle)}.md&quote=...>)`;
-      const sourceLink =
-        s.anchorMode === 'block-id'
-          ? `[[Clippings/${previewTitle}#^a83f21|${alias}]]`
-          : s.includeFileLink
-            ? `${fileLink} · ${excerptLink}`
-            : excerptLink;
-
-      try {
-        const rendered = await renderTemplatePreviewWasm(s.excerptTemplate, {
-          content: t('settings.template.previewContent'),
-          source_link: sourceLink,
-          file_link: fileLink,
-          excerpt_link: excerptLink,
-          title: previewTitle,
-          section: t('settings.template.previewSection'),
-          block_id: s.anchorMode === 'block-id' ? '^a83f21' : '',
-          date: now.format('YYYY-MM-DD'),
-          time: now.format('HH:mm'),
-        });
-        previewCode.setText(rendered);
-      } catch {
-        previewCode.setText(s.excerptTemplate);
-      }
-    };
-
-    const templateSetting = new Setting(containerEl)
-      .setName(t('settings.template.name'))
-      .setDesc(t('settings.template.desc'))
-      .addTextArea((area) => {
-        area
-          .setPlaceholder(DEFAULT_EXCERPT_TEMPLATE)
-          .setValue(this.plugin.settings.excerptTemplate)
-          .onChange((value) => {
-            this.plugin.settings.excerptTemplate = value;
-            void this.plugin.saveSettings().then(() => {
-              void refreshPreview();
-            });
-          });
-        area.inputEl.rows = 4;
-        area.inputEl.addClass('margin-template-textarea');
-      })
-      .addExtraButton((btn) => {
-        btn
-          .setIcon('rotate-ccw')
-          .setTooltip(t('settings.template.reset'))
-          .onClick(() => {
-            this.plugin.settings.excerptTemplate = DEFAULT_EXCERPT_TEMPLATE;
-            void this.plugin.saveSettings().then(() => {
-              this.display();
-            });
-          });
-      });
-
-    templateSetting.settingEl.after(previewWrap);
-    void refreshPreview();
-
-    // 2. Collapsible Advanced drawer
-    const advancedDetails = containerEl.createEl('details', { cls: 'margin-advanced-details' });
-    advancedDetails.createEl('summary', {
-      cls: 'margin-advanced-summary',
-      text: t('settings.advanced.summary'),
-    });
-    const advancedBody = advancedDetails.createDiv({ cls: 'margin-advanced-body' });
-
-    new Setting(advancedBody)
-      .setName(t('settings.anchorMode.name'))
-      .setDesc(t('settings.anchorMode.desc'))
-      .addDropdown((dropdown) => {
-        dropdown
-          .addOption('text-quote', t('settings.anchorMode.textQuote'))
-          .addOption('block-id', t('settings.anchorMode.blockId'))
-          .setValue(this.plugin.settings.anchorMode)
-          .onChange((value) => {
-            this.plugin.settings.anchorMode = value as AnchorMode;
-            void this.plugin.saveSettings().then(() => {
-              this.display();
-            });
-          });
-      });
-
-    if (this.plugin.settings.anchorMode === 'text-quote') {
-      new Setting(advancedBody)
-        .setName(t('settings.includeFileLink.name'))
-        .setDesc(t('settings.includeFileLink.desc'))
-        .addToggle((toggle) => {
-          toggle.setValue(this.plugin.settings.includeFileLink).onChange((value) => {
-            this.plugin.settings.includeFileLink = value;
-            void this.plugin.saveSettings().then(() => {
-              void refreshPreview();
-            });
-          });
-        });
-    }
-
-    new Setting(advancedBody)
-      .setName(t('settings.linkAlias.name'))
-      .setDesc(t('settings.linkAlias.desc'))
-      .addText((text) => {
-        text
-          .setPlaceholder(
-            this.plugin.settings.anchorMode === 'block-id' ? t('link.source') : t('link.locate'),
-          )
-          .setValue(this.plugin.settings.linkAlias)
-          .onChange((value) => {
-            this.plugin.settings.linkAlias = value;
-            void this.plugin.saveSettings().then(() => {
-              void refreshPreview();
-            });
-          });
-      });
-
-    new Setting(advancedBody)
-      .setName(t('settings.dailyFolder.name'))
-      .setDesc(t('settings.dailyFolder.desc'))
-      .addText((text) => {
-        text
-          .setPlaceholder('Daily')
-          .setValue(this.plugin.settings.dailyNoteFolder)
-          .onChange((value) => {
-            this.plugin.settings.dailyNoteFolder = value.trim();
-            void this.plugin.saveSettings();
-          });
-      });
-
-    new Setting(advancedBody)
-      .setName(t('settings.dailyFormat.name'))
-      .setDesc(t('settings.dailyFormat.desc'))
-      .addText((text) => {
-        text
-          .setPlaceholder(t('settings.dailyFormat.placeholder'))
-          .setValue(this.plugin.settings.dailyNoteFormat)
-          .onChange((value) => {
-            this.plugin.settings.dailyNoteFormat = value.trim();
-            void this.plugin.saveSettings();
-          });
-      });
-
-    new Setting(advancedBody)
-      .setName(t('settings.dailyTemplate.name'))
-      .setDesc(t('settings.dailyTemplate.desc'))
-      .addText((text) => {
-        text
-          .setPlaceholder('Templates/Daily.md')
-          .setValue(this.plugin.settings.dailyNoteTemplate)
-          .onChange((value) => {
-            this.plugin.settings.dailyNoteTemplate = value.trim();
-            void this.plugin.saveSettings();
-          });
-      });
-
-    new Setting(advancedBody)
-      .setName(t('settings.useFrontmatterTitle.name'))
-      .setDesc(t('settings.useFrontmatterTitle.desc'))
-      .addToggle((toggle) => {
-        toggle.setValue(this.plugin.settings.useFrontmatterTitle).onChange((value) => {
-          this.plugin.settings.useFrontmatterTitle = value;
-          void this.plugin.saveSettings();
-        });
-      });
-
-    new Setting(advancedBody)
-      .setName(t('settings.whitelist.name'))
-      .setDesc(t('settings.whitelist.desc'))
-      .addTextArea((area) => {
-        area
-          .setPlaceholder(t('settings.whitelist.placeholder'))
-          .setValue(this.plugin.settings.sourceFolderWhitelist)
-          .onChange((value) => {
-            this.plugin.settings.sourceFolderWhitelist = value;
-            void this.plugin.saveSettings();
-          });
-        area.inputEl.rows = 3;
-      });
-
-    new Setting(advancedBody)
-      .setName(t('settings.releaseNotes.name'))
-      .setDesc(t('settings.releaseNotes.desc'))
-      .addToggle((toggle) => {
-        toggle.setValue(this.plugin.settings.showReleaseNotesOnUpdate).onChange((value) => {
-          this.plugin.settings.showReleaseNotesOnUpdate = value;
-          void this.plugin.saveSettings();
-        });
-      })
-      .addButton((btn) => {
-        btn.setButtonText(t('settings.releaseNotes.button')).onClick(() => {
-          this.plugin.openReleaseNotes();
-        });
-      });
   }
 }

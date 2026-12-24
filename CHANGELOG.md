@@ -2,6 +2,14 @@
 
 All notable changes to **Jian (笺)** will be documented in this file.
 
+## [0.1.1] - 2026-12-24
+
+### Changed
+- Adopted Obsidian 1.13+ declarative settings API (`getSettingDefinitions()`) with native file/folder pickers so all Jian settings are indexed in Obsidian's global Settings Search.
+- Updated `minAppVersion` to `1.13.0` to align with modern Obsidian APIs (`getLanguage()`, `fileManager.trashFile()`, and declarative settings).
+- Hardened cross-window DOM type checks (`.instanceOf(HTMLElement)`) and strict TypeScript typing for Obsidian Community Directory compliance.
+- Added GitHub build provenance artifact attestations (`actions/attest-build-provenance`) to automated releases.
+
 ## [0.1.0] - 2026-12-24
 
 ### Added

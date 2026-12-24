@@ -12,6 +12,12 @@ export interface DateFormatter {
   format(pattern: string): string;
 }
 
+/** Strictly typed wrapper around Obsidian's bundled moment() clock. */
+export function currentClock(): DateFormatter {
+  const m = (moment as unknown as () => DateFormatter)();
+  return m;
+}
+
 function cleanVaultSubpath(raw: string): string {
   return raw.trim().replace(/^\/+|\/+$/g, '');
 }
@@ -63,7 +69,7 @@ export async function resolveDailyNoteConfig(
 /** Computes the normalized vault path for the daily note on `now`. */
 export function buildDailyNotePath(
   config: ResolvedDailyNoteConfig,
-  now: DateFormatter = moment(),
+  now: DateFormatter = currentClock(),
 ): string {
   const formatted = cleanVaultSubpath(now.format(config.format)) || now.format('YYYY-MM-DD');
   const rawPath = config.folder ? `${config.folder}/${formatted}.md` : `${formatted}.md`;
@@ -74,7 +80,7 @@ export function buildDailyNotePath(
 export function renderDailyNoteTemplate(
   templateContent: string,
   title: string,
-  now: DateFormatter = moment(),
+  now: DateFormatter = currentClock(),
 ): string {
   return templateContent
     .replace(/\{\{\s*date(?::([^}]+))?\s*\}\}/gi, (_m, fmt?: string) =>
@@ -117,7 +123,7 @@ export interface DailyNoteResolution {
 export async function prepareDailyNote(
   app: App,
   settings: MarginSettings,
-  now: DateFormatter = moment(),
+  now: DateFormatter = currentClock(),
 ): Promise<DailyNoteResolution> {
   const config = await resolveDailyNoteConfig(app, settings);
   const path = buildDailyNotePath(config, now);

@@ -1,7 +1,12 @@
-import { App, Editor, MarkdownView, Notice, TFile, moment, normalizePath } from 'obsidian';
+import { App, Editor, MarkdownView, Notice, TFile, normalizePath } from 'obsidian';
 
 import type { MarginSettings } from '../settings/types';
-import { createNoteAtPath, prepareDailyNote } from './daily-note-service';
+import {
+  DateFormatter,
+  createNoteAtPath,
+  currentClock,
+  prepareDailyNote,
+} from './daily-note-service';
 import { captureTextQuoteFromDom } from './excerpt-anchor';
 import { t } from './i18n';
 import {
@@ -74,7 +79,10 @@ export function resolveSourceTitle(app: App, file: TFile, useFrontmatterTitle: b
 }
 
 /** Pre-expands parameterized Moment.js tokens like `{{date:YYYY/MM/DD}}` and `{{time:HH:mm:ss}}`. */
-export function expandCustomDateTimeTokens(template: string, now = moment()): string {
+export function expandCustomDateTimeTokens(
+  template: string,
+  now: DateFormatter = currentClock(),
+): string {
   return template
     .replace(/\{\{\s*date:([^}]+)\s*\}\}/gi, (_m, fmt: string) => now.format(fmt.trim()))
     .replace(/\{\{\s*time:([^}]+)\s*\}\}/gi, (_m, fmt: string) => now.format(fmt.trim()));
@@ -239,7 +247,7 @@ export async function executeCapture(
   });
   if (!selectionCtx) return false;
 
-  const now = moment();
+  const now = currentClock();
 
   // Resolve target note (explicit note or today's Daily Note) WITHOUT mutating disk yet.
   let targetFile: TFile | null = options.targetFile ?? null;

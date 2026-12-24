@@ -1,4 +1,4 @@
-import { getLanguage, moment } from 'obsidian';
+import { getLanguage } from 'obsidian';
 
 export type Locale = 'en' | 'zh';
 
@@ -210,36 +210,8 @@ export function setLocaleOverride(locale: Locale | null): void {
 
 export function detectLocale(): Locale {
   if (localeOverride) return localeOverride;
-  try {
-    if (typeof getLanguage === 'function') {
-      const lang = getLanguage();
-      if (lang) {
-        return lang.toLowerCase().startsWith('zh') ? 'zh' : 'en';
-      }
-    }
-  } catch {
-    // Fallback for older Obsidian versions without getLanguage().
-  }
-  try {
-    const stored = typeof window !== 'undefined' ? window.localStorage?.getItem('language') : null;
-    if (stored && stored.toLowerCase().startsWith('zh')) {
-      return 'zh';
-    }
-    if (stored && stored.trim().length > 0) {
-      return 'en';
-    }
-  } catch {
-    // Ignore storage access errors in headless test environments.
-  }
-  try {
-    const mLocale = typeof moment?.locale === 'function' ? moment.locale() : '';
-    if (mLocale && mLocale.toLowerCase().startsWith('zh')) {
-      return 'zh';
-    }
-  } catch {
-    // Fallback to English.
-  }
-  return 'en';
+  const lang = getLanguage();
+  return lang.toLowerCase().startsWith('zh') ? 'zh' : 'en';
 }
 
 export function t(key: TranslationKey, vars?: Record<string, string>): string {

@@ -153,12 +153,19 @@
 }
 
 /* 3. Settings Brand Header Banner & Controls */
+.margin-settings-banner-row,
+.margin-template-preview-row {
+  display: block;
+  padding: 0;
+  border-top: none;
+}
+
 .margin-settings-banner {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  margin-bottom: 20px;
+  margin-bottom: 12px;
   padding: 14px 16px;
   border-radius: 10px;
   border: 1px solid var(--background-modifier-border);
@@ -258,9 +265,20 @@
 }
 
 .margin-template-preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   padding: 6px 12px;
   border-bottom: 1px solid var(--background-modifier-border);
   background-color: var(--background-primary-alt, var(--background-secondary));
+}
+
+.margin-template-reset-btn {
+  padding: 2px 8px;
+  height: auto;
+  font-size: 11px;
+  border-radius: 5px;
+  cursor: pointer;
 }
 
 .margin-template-preview-title {
