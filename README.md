@@ -62,9 +62,14 @@ Click **Locate** to jump directly back to the exact highlighted passage. You can
 
 ## Installation
 
-### Manual Install
+### From Obsidian Community Plugins (Recommended)
 
-1. Download `main.js`, `manifest.json`, and `styles.css` from the latest [GitHub Release](https://github.com/lovedebug/Obsidian-Jian/releases).
+1. Open [Jian on Obsidian Community Plugins](https://community.obsidian.md/plugins/jian), or go to **Settings → Community plugins → Browse** inside Obsidian and search for **Jian**.
+2. Click **Install**, then **Enable**.
+
+### From GitHub Releases (Manual Install)
+
+1. Download `main.js`, `manifest.json`, and `styles.css` from the latest [GitHub Release](https://github.com/lovedebug/Obsidian-Jian/releases/latest).
 2. Copy all three files into `<Your Vault>/.obsidian/plugins/jian/`.
 3. Restart Obsidian and enable **Jian** under **Settings → Community plugins**.
 

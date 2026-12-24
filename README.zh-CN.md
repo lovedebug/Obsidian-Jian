@@ -62,13 +62,18 @@
 
 ## 如何安装
 
-### 手动安装
+### 方式一：从 Obsidian 社区插件商店安装（推荐）
 
-1. 前往 [GitHub Releases](https://github.com/lovedebug/Obsidian-Jian/releases) 下载最新版本的 `main.js`、`manifest.json`、`styles.css` 三个文件。
+1. 直接访问 [Obsidian 插件商店 — Jian](https://community.obsidian.md/plugins/jian)，或在 Obsidian 中打开 **设置 → 第三方插件 → 浏览**，搜索 **Jian**。
+2. 点击 **安装**，然后 **启用** 即可。
+
+### 方式二：通过 GitHub Release 手动安装
+
+1. 前往 [GitHub Releases](https://github.com/lovedebug/Obsidian-Jian/releases/latest) 下载最新版本的 `main.js`、`manifest.json`、`styles.css` 三个文件。
 2. 将它们放到你的库目录：`<你的 Vault>/.obsidian/plugins/jian/`。
 3. 重启 Obsidian，在 **设置 → 第三方插件** 中启用 **Jian** 即可。
 
-### 通过 BRAT 安装
+### 方式三：通过 BRAT 安装
 
 1. 在 Obsidian 社区插件市场安装 **BRAT**。
 2. 在 BRAT 中添加测试仓库：`lovedebug/Obsidian-Jian`。
