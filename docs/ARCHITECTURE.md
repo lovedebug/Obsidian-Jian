@@ -64,7 +64,7 @@ Margin uses a strict **Rust Core + Inlined WebAssembly + TypeScript Obsidian Hos
 - `services/wasm-bridge.ts` — Typed wrapper initializing inlined `margin_wasm_bg.wasm` bytes.
 - `services/i18n.ts` — Auto-detected English/Chinese translations.
 - `ui/icons.ts` — Monochrome `margin-jian` SVG icon registration.
-- `ui/selection-popup.ts` — Floating capture toolbar controller.
+- `ui/highlight-popover.ts` — Highlight-triggered 2-row split capture popover (ADR 0005).
 - `ui/note-suggester.ts` — Fuzzy target note picker modal.
 - `ui/release-notes-modal.ts` — In-app "What's new" modal.
 - `settings/types.ts` & `settings/settings-tab.ts` — Settings schema, defaults, and progressive-disclosure Settings UI.

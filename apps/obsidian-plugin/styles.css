@@ -1,45 +1,71 @@
-/* Margin (笺) - Obsidian Plugin Styles */
+/* Margin (笺) — Refined Obsidian-Native Styles */
 
-.margin-selection-popup {
+@keyframes margin-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* 1. Highlight-Triggered 2-Row Capture Popover (ADR 0005) */
+.margin-highlight-popover {
   position: fixed;
   left: var(--margin-popup-x, 16px);
   top: var(--margin-popup-y, 16px);
   z-index: var(--layer-popover, 60);
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  min-width: 210px;
-  max-width: 320px;
-  padding: 6px;
-  border-radius: var(--radius-m, 8px);
+  min-width: 224px;
+  max-width: 288px;
+  padding: 5px;
+  border-radius: 10px;
   border: 1px solid var(--background-modifier-border);
   background-color: var(--background-primary);
-  box-shadow: var(--shadow-s);
+  box-shadow: var(--shadow-l, 0 8px 24px rgba(0, 0, 0, 0.16));
+  animation: margin-popover-in 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.margin-popup-item {
+.margin-popover-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background-color: var(--background-modifier-border);
+  opacity: 0.7;
+}
+
+.margin-popover-item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   width: 100%;
+  min-height: 32px;
   padding: 6px 10px;
   border: none;
-  border-radius: var(--radius-s, 4px);
+  border-radius: 7px;
   background: transparent;
   color: var(--text-normal);
   font-size: var(--font-ui-small, 13px);
+  font-weight: 450;
   text-align: left;
   cursor: pointer;
   box-shadow: none;
+  transition: background-color 100ms ease, color 100ms ease;
 }
 
-.margin-popup-item:hover,
-.margin-popup-item:focus-visible {
+.margin-popover-item:hover,
+.margin-popover-item:focus-visible {
   background-color: var(--background-modifier-hover);
   color: var(--text-normal);
 }
 
-.margin-popup-icon {
+.margin-popover-primary {
+  font-weight: 500;
+}
+
+.margin-popover-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -47,24 +73,166 @@
   flex-shrink: 0;
 }
 
-.margin-popup-icon svg {
+.margin-popover-icon-accent {
+  color: var(--interactive-accent);
+}
+
+.margin-popover-icon svg {
   width: 15px;
   height: 15px;
 }
 
-.margin-popup-label {
+.margin-popover-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* CSS Custom Highlight API flash target for obsidian://margin Reading View jumps */
+/* Split row: [ Capture to: NoteName | ⇄ ] */
+.margin-popover-split {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+}
+
+.margin-popover-split-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.margin-popover-split-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 2px;
+  background-color: var(--background-modifier-border);
+  flex-shrink: 0;
+}
+
+.margin-popover-split-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: none;
+  transition: background-color 100ms ease, color 100ms ease;
+}
+
+.margin-popover-split-switch:hover,
+.margin-popover-split-switch:focus-visible {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.margin-popover-split-switch svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* 2. Reading View CSS Custom Highlight Jump Target */
 ::highlight(margin-excerpt-target) {
-  background-color: var(--text-highlight-bg, rgba(255, 208, 0, 0.4));
+  background-color: var(--text-highlight-bg, rgba(245, 183, 49, 0.38));
   color: inherit;
 }
 
-/* Settings tab template preview & collapsible Advanced drawer */
+/* 3. Settings Brand Header Banner & Controls */
+.margin-settings-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-secondary);
+}
+
+.margin-settings-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.margin-settings-banner-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  background-color: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  color: var(--interactive-accent);
+  flex-shrink: 0;
+}
+
+.margin-settings-banner-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.margin-settings-banner-title {
+  font-size: 1.08em;
+  font-weight: var(--font-semibold, 600);
+  color: var(--text-normal);
+  line-height: 1.25;
+}
+
+.margin-settings-banner-subtitle {
+  margin-top: 2px;
+  font-size: var(--font-ui-smaller, 12px);
+  color: var(--text-muted);
+}
+
+.margin-settings-version-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-primary);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller, 12px);
+  font-family: var(--font-monospace);
+  cursor: pointer;
+  box-shadow: none;
+  flex-shrink: 0;
+  transition: border-color 120ms ease, color 120ms ease;
+}
+
+.margin-settings-version-pill:hover {
+  border-color: var(--interactive-accent);
+  color: var(--text-normal);
+}
+
+.margin-note-pill {
+  display: inline-block;
+  max-width: 210px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-secondary);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small, 13px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.margin-note-pill.is-empty {
+  color: var(--text-faint);
+  font-style: italic;
+}
+
+/* Template textarea & refined live preview card */
 .margin-template-textarea {
   width: 100%;
   min-width: 260px;
@@ -74,50 +242,66 @@
 
 .margin-template-preview-wrap {
   margin: 0 0 18px 0;
-  padding: 10px 12px;
-  border-radius: var(--radius-s, 6px);
+  border-radius: 8px;
   border: 1px solid var(--background-modifier-border);
   background-color: var(--background-secondary);
+  overflow: hidden;
+}
+
+.margin-template-preview-header {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  background-color: var(--background-primary-alt, var(--background-secondary));
 }
 
 .margin-template-preview-title {
-  margin-bottom: 6px;
-  font-size: var(--font-ui-smaller, 12px);
+  font-size: 11px;
   font-weight: var(--font-semibold, 600);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
   color: var(--text-muted);
 }
 
 .margin-template-preview {
   margin: 0;
+  padding: 10px 12px;
   white-space: pre-wrap;
   word-break: break-word;
   font-family: var(--font-monospace);
   font-size: var(--font-ui-smaller, 12px);
+  line-height: 1.55;
   color: var(--text-normal);
 }
 
+/* Collapsible Advanced drawer */
 .margin-advanced-details {
-  margin-top: 12px;
+  margin-top: 16px;
   border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-m, 8px);
+  border-radius: 10px;
   background-color: var(--background-primary);
+  overflow: hidden;
 }
 
 .margin-advanced-summary {
-  padding: 10px 14px;
+  padding: 11px 15px;
   font-weight: var(--font-semibold, 600);
   font-size: var(--font-ui-medium, 14px);
   color: var(--text-normal);
   cursor: pointer;
   user-select: none;
+  transition: background-color 100ms ease;
+}
+
+.margin-advanced-summary:hover {
+  background-color: var(--background-modifier-hover);
 }
 
 .margin-advanced-body {
-  padding: 0 14px 8px 14px;
+  padding: 4px 15px 10px 15px;
   border-top: 1px solid var(--background-modifier-border);
 }
 
-/* Release notes modal */
+/* 4. Release Notes Modal */
 .margin-release-header {
   display: flex;
   align-items: center;
@@ -129,10 +313,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-m, 8px);
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
   background-color: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
   color: var(--interactive-accent);
   flex-shrink: 0;
 }
@@ -189,7 +374,7 @@
   flex-direction: column;
   gap: 6px;
   font-size: var(--font-ui-small, 13px);
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .margin-release-footer {

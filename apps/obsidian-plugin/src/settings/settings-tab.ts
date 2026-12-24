@@ -1,7 +1,9 @@
-import { App, Notice, Plugin, PluginSettingTab, Setting, moment } from 'obsidian';
+import { App, Notice, Plugin, PluginSettingTab, Setting, moment, setIcon } from 'obsidian';
 
 import { t } from '../services/i18n';
 import { renderTemplatePreviewWasm } from '../services/wasm-bridge';
+import { MARGIN_ICON_ID } from '../ui/icons';
+import { promptForTargetNote } from '../ui/note-suggester';
 import { AnchorMode, DEFAULT_EXCERPT_TEMPLATE, DEFAULT_SETTINGS, MarginSettings } from './types';
 
 export interface MarginSettingsPlugin extends Plugin {
@@ -47,8 +49,38 @@ export class MarginSettingTab extends PluginSettingTab {
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
+    containerEl.addClass('margin-settings-root');
 
-    // 1. Everyday settings (clean, concise, zero jargon)
+    // Brand Header Banner
+    const banner = containerEl.createDiv({ cls: 'margin-settings-banner' });
+    const bannerLeft = banner.createDiv({ cls: 'margin-settings-banner-left' });
+    const iconBadge = bannerLeft.createDiv({ cls: 'margin-settings-banner-icon' });
+    setIcon(iconBadge, MARGIN_ICON_ID);
+
+    const titleGroup = bannerLeft.createDiv({ cls: 'margin-settings-banner-text' });
+    titleGroup.createDiv({
+      cls: 'margin-settings-banner-title',
+      text: t('settings.banner.title'),
+    });
+    titleGroup.createDiv({
+      cls: 'margin-settings-banner-subtitle',
+      text: t('settings.banner.subtitle'),
+    });
+
+    const versionBtn = banner.createEl('button', {
+      cls: 'margin-settings-version-pill',
+      text: `v${this.plugin.manifest.version}`,
+      attr: {
+        type: 'button',
+        'aria-label': t('settings.banner.changelogTooltip'),
+        title: t('settings.banner.changelogTooltip'),
+      },
+    });
+    versionBtn.addEventListener('click', () => {
+      this.plugin.openReleaseNotes();
+    });
+
+    // 1. General everyday settings
     new Setting(containerEl).setName(t('settings.heading.general')).setHeading();
 
     new Setting(containerEl)
@@ -70,6 +102,45 @@ export class MarginSettingTab extends PluginSettingTab {
           void this.plugin.saveSettings();
         });
       });
+
+    const defaultPath = this.plugin.settings.defaultTargetNote.trim();
+    const defaultNoteSetting = new Setting(containerEl)
+      .setName(t('settings.defaultNote.name'))
+      .setDesc(t('settings.defaultNote.desc'));
+
+    const pillEl = defaultNoteSetting.controlEl.createSpan({
+      cls: defaultPath ? 'margin-note-pill' : 'margin-note-pill is-empty',
+      text: defaultPath ? defaultPath.replace(/\.md$/i, '') : t('settings.defaultNote.empty'),
+    });
+    if (defaultPath) {
+      pillEl.setAttr('title', defaultPath);
+    }
+
+    defaultNoteSetting.addButton((btn) => {
+      btn.setButtonText(t('settings.defaultNote.choose')).onClick(() => {
+        void (async () => {
+          const picked = await promptForTargetNote(this.app, null);
+          if (!picked) return;
+          this.plugin.settings.defaultTargetNote = picked.path;
+          await this.plugin.saveSettings();
+          this.display();
+        })();
+      });
+    });
+
+    if (defaultPath) {
+      defaultNoteSetting.addExtraButton((btn) => {
+        btn
+          .setIcon('x')
+          .setTooltip(t('settings.defaultNote.clear'))
+          .onClick(() => {
+            this.plugin.settings.defaultTargetNote = '';
+            void this.plugin.saveSettings().then(() => {
+              this.display();
+            });
+          });
+      });
+    }
 
     new Setting(containerEl)
       .setName(t('settings.autoCreateDaily.name'))
@@ -95,7 +166,8 @@ export class MarginSettingTab extends PluginSettingTab {
       });
 
     const previewWrap = containerEl.createDiv({ cls: 'margin-template-preview-wrap' });
-    previewWrap.createDiv({
+    const previewHeader = previewWrap.createDiv({ cls: 'margin-template-preview-header' });
+    previewHeader.createSpan({
       cls: 'margin-template-preview-title',
       text: t('settings.template.preview'),
     });
@@ -166,7 +238,7 @@ export class MarginSettingTab extends PluginSettingTab {
     templateSetting.settingEl.after(previewWrap);
     void refreshPreview();
 
-    // 2. Collapsible Advanced drawer (keeps Settings clean for 90% of users)
+    // 2. Collapsible Advanced drawer
     const advancedDetails = containerEl.createEl('details', { cls: 'margin-advanced-details' });
     advancedDetails.createEl('summary', {
       cls: 'margin-advanced-summary',

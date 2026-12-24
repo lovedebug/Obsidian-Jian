@@ -21,3 +21,4 @@ This directory records significant architectural, data-format, and UX decisions 
 | [0002](0002-text-quote-anchor-over-block-id.md) | Default to Clean Highlights + TextQuote Anchors Over Mandatory Block IDs | Accepted | 2026-12-24 |
 | [0003](0003-cross-paragraph-atomic-capture.md) | Cross-Paragraph Highlighting, Same-Note Dedup, and Atomic Rollback | Accepted | 2026-12-24 |
 | [0004](0004-obsidian-standards-and-ux.md) | Obsidian Compliance, Dual-View Triggers, Streamlined Settings, and Update Modal | Accepted | 2026-12-24 |
+| [0005](0005-highlight-triggered-popover-and-default-note.md) | Highlight-Triggered Capture Popover and Default Target Note | Accepted | 2026-12-24 |

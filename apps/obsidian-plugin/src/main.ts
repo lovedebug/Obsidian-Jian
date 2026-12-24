@@ -6,14 +6,14 @@ import { handleMarginProtocolUri } from './services/protocol-service';
 import { ensureWasmReady } from './services/wasm-bridge';
 import { MarginSettingTab, openHotkeysForMargin } from './settings/settings-tab';
 import { DEFAULT_SETTINGS, MarginSettings } from './settings/types';
+import { HighlightPopoverController } from './ui/highlight-popover';
 import { registerMarginIcons } from './ui/icons';
 import { ReleaseNotesModal } from './ui/release-notes-modal';
-import { SelectionPopupController } from './ui/selection-popup';
 
 export default class MarginPlugin extends Plugin {
   settings: MarginSettings = { ...DEFAULT_SETTINGS };
-  private selectionPopup: SelectionPopupController | null = null;
-  private detachSelectionPopup: (() => void) | null = null;
+  private highlightPopover: HighlightPopoverController | null = null;
+  private detachHighlightPopover: (() => void) | null = null;
 
   async onload(): Promise<void> {
     await this.loadSettings();
@@ -23,18 +23,19 @@ export default class MarginPlugin extends Plugin {
     // Warm up the inlined Rust WebAssembly core in the background.
     void ensureWasmReady();
 
+    this.highlightPopover = new HighlightPopoverController(this.app, () => this.settings);
+    this.detachHighlightPopover = this.highlightPopover.attach(document);
+
     registerCaptureCommandsAndMenus(
       this,
       () => this.settings,
+      this.highlightPopover,
       () => this.openReleaseNotes(),
     );
 
     this.registerObsidianProtocolHandler('margin', (params) => {
       void handleMarginProtocolUri(this.app, params);
     });
-
-    this.selectionPopup = new SelectionPopupController(this.app, () => this.settings);
-    this.detachSelectionPopup = this.selectionPopup.attach(document);
 
     this.addSettingTab(new MarginSettingTab(this.app, this));
 
@@ -44,10 +45,10 @@ export default class MarginPlugin extends Plugin {
   }
 
   onunload(): void {
-    this.detachSelectionPopup?.();
-    this.detachSelectionPopup = null;
-    this.selectionPopup?.hide();
-    this.selectionPopup = null;
+    this.detachHighlightPopover?.();
+    this.detachHighlightPopover = null;
+    this.highlightPopover?.hide();
+    this.highlightPopover = null;
     clearReadingViewHighlight(document);
   }
 

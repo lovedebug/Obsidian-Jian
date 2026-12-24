@@ -1,8 +1,10 @@
 export type AnchorMode = 'text-quote' | 'block-id';
 
 export interface MarginSettings {
-  /** Show floating capture toolbar near selected text in editing and reading views. */
+  /** Show the 2-row capture popover when right-clicking a highlight or right after highlighting. */
   showSelectionPopup: boolean;
+  /** Optional vault path of a default target note shown as a 1-click button in the capture popover. */
+  defaultTargetNote: string;
   /** Level-2 heading under which captured highlights are grouped. */
   sectionHeading: string;
   /** Customizable excerpt template supporting {{content}}, {{source_link}}, {{file_link}}, {{excerpt_link}}, {{title}}, {{section}}, {{block_id}}, {{date}}, {{time}}. */
@@ -35,6 +37,7 @@ export const DEFAULT_EXCERPT_TEMPLATE = '- {{content}}\n\n  Source: {{source_lin
 
 export const DEFAULT_SETTINGS: MarginSettings = {
   showSelectionPopup: true,
+  defaultTargetNote: '',
   sectionHeading: 'Reading Highlights',
   excerptTemplate: DEFAULT_EXCERPT_TEMPLATE,
   autoCreateDailyNote: true,

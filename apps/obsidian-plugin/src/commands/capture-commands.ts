@@ -1,8 +1,14 @@
-import { App, MarkdownView, Menu, Plugin, moment } from 'obsidian';
+import { App, MarkdownView, Menu, Plugin } from 'obsidian';
 
 import type { MarginSettings } from '../settings/types';
-import { executeCapture, executeHighlightOnly, isPathAllowedByWhitelist } from '../services/capture-service';
+import {
+  executeCapture,
+  executeHighlightOnly,
+  isPathAllowedByWhitelist,
+  resolveDefaultTargetFile,
+} from '../services/capture-service';
 import { t } from '../services/i18n';
+import { HighlightPopoverController } from '../ui/highlight-popover';
 import { MARGIN_ICON_ID } from '../ui/icons';
 import { promptForTargetNote } from '../ui/note-suggester';
 
@@ -11,22 +17,40 @@ function populateCaptureMenu(
   menu: Menu,
   view: MarkdownView,
   getSettings: () => MarginSettings,
+  popover: HighlightPopoverController,
   explicitDomRange?: Range,
 ): void {
-  const today = moment().format('YYYY-MM-DD');
+  const settings = getSettings();
+  const defaultFile = resolveDefaultTargetFile(app, settings);
+  const usableDefault =
+    defaultFile && defaultFile.path !== view.file?.path ? defaultFile : null;
 
   menu.addItem((item) => {
     item
-      .setTitle(t('menu.captureDailyDated', { date: today }))
+      .setTitle(t('menu.captureDaily'))
       .setIcon(MARGIN_ICON_ID)
       .onClick(() => {
         void executeCapture(app, getSettings(), view, { explicitDomRange });
       });
   });
 
+  if (usableDefault) {
+    menu.addItem((item) => {
+      item
+        .setTitle(t('menu.captureDefaultNote', { name: usableDefault.basename }))
+        .setIcon('file-text')
+        .onClick(() => {
+          void executeCapture(app, getSettings(), view, {
+            targetFile: usableDefault,
+            explicitDomRange,
+          });
+        });
+    });
+  }
+
   menu.addItem((item) => {
     item
-      .setTitle(t('menu.captureNote'))
+      .setTitle(usableDefault ? t('menu.chooseOtherNote') : t('menu.captureNote'))
       .setIcon('file-plus')
       .onClick(() => {
         void (async () => {
@@ -45,9 +69,31 @@ function populateCaptureMenu(
       .setTitle(t('menu.highlightOnly'))
       .setIcon('highlighter')
       .onClick(() => {
-        void executeHighlightOnly(app, view, explicitDomRange);
+        void runHighlightAndPopover(app, view, getSettings, popover, explicitDomRange);
       });
   });
+}
+
+async function runHighlightAndPopover(
+  app: App,
+  view: MarkdownView,
+  getSettings: () => MarginSettings,
+  popover: HighlightPopoverController,
+  explicitDomRange?: Range,
+): Promise<void> {
+  const doc = view.containerEl.ownerDocument;
+  const anchor = popover.resolveSelectionAnchor(doc, view);
+  const showPopover = getSettings().showSelectionPopup;
+
+  const result = await executeHighlightOnly(app, view, explicitDomRange, {
+    silentNotice: showPopover,
+  });
+
+  if (result.ok && showPopover && result.utf16Range) {
+    popover.showForHighlight(doc, view, anchor, {
+      explicitUtf16Range: result.utf16Range,
+    });
+  }
 }
 
 /**
@@ -57,6 +103,7 @@ function populateCaptureMenu(
 export function registerCaptureCommandsAndMenus(
   plugin: Plugin,
   getSettings: () => MarginSettings,
+  popover: HighlightPopoverController,
   openReleaseNotes: () => void,
 ): void {
   const { app } = plugin;
@@ -99,7 +146,7 @@ export function registerCaptureCommandsAndMenus(
       const view = app.workspace.getActiveViewOfType(MarkdownView);
       if (!view || !view.file) return false;
       if (checking) return true;
-      void executeHighlightOnly(app, view);
+      void runHighlightAndPopover(app, view, getSettings, popover);
       return true;
     },
   });
@@ -113,18 +160,19 @@ export function registerCaptureCommandsAndMenus(
     },
   });
 
-  // Editor right-click context menu (Live Preview & Source mode)
+  // Editor right-click context menu (Live Preview & Source mode on non-highlight prose)
   plugin.registerEvent(
     app.workspace.on('editor-menu', (menu, _editor, info) => {
       if (!(info instanceof MarkdownView) || !info.file) return;
       if (!isPathAllowedByWhitelist(info.file.path, getSettings().sourceFolderWhitelist)) return;
       menu.addSeparator();
-      populateCaptureMenu(app, menu, info, getSettings);
+      populateCaptureMenu(app, menu, info, getSettings, popover);
     }),
   );
 
-  // Reading View right-click context menu when prose is selected
+  // Reading View right-click context menu when non-highlighted prose is selected
   plugin.registerDomEvent(document, 'contextmenu', (event: MouseEvent) => {
+    if (event.defaultPrevented) return;
     const view = app.workspace.getActiveViewOfType(MarkdownView);
     if (!view || !view.file || view.getMode() !== 'preview') return;
 
@@ -142,7 +190,7 @@ export function registerCaptureCommandsAndMenus(
 
     event.preventDefault();
     const menu = new Menu();
-    populateCaptureMenu(app, menu, view, getSettings, range.cloneRange());
+    populateCaptureMenu(app, menu, view, getSettings, popover, range.cloneRange());
     menu.showAtMouseEvent(event);
   });
 }

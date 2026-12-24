@@ -12,6 +12,11 @@ import {
   planHighlightOnlyWasm,
 } from './wasm-bridge';
 
+export interface Utf16Range {
+  start: number;
+  end: number;
+}
+
 export interface ActiveSelectionContext {
   file: TFile;
   view: MarkdownView;
@@ -19,6 +24,12 @@ export interface ActiveSelectionContext {
   sourceMarkdown: string;
   startUtf16: number;
   endUtf16: number;
+}
+
+export interface HighlightOnlyResult {
+  ok: boolean;
+  alreadyHighlighted: boolean;
+  utf16Range?: Utf16Range;
 }
 
 /** Checks whether `filePath` is allowed by the optional comma/newline-separated folder whitelist. */
@@ -34,6 +45,20 @@ export function isPathAllowedByWhitelist(filePath: string, whitelistRaw: string)
   return entries.some(
     (folder) => normalizedFile === folder || normalizedFile.startsWith(`${folder}/`),
   );
+}
+
+/** Resolves the configured default target note to a live vault TFile (if present). */
+export function resolveDefaultTargetFile(app: App, settings: MarginSettings): TFile | null {
+  const raw = settings.defaultTargetNote.trim();
+  if (!raw) return null;
+  const normalized = normalizePath(raw);
+  const direct = app.vault.getAbstractFileByPath(normalized);
+  if (direct instanceof TFile) return direct;
+  if (!normalized.endsWith('.md')) {
+    const withExt = app.vault.getAbstractFileByPath(`${normalized}.md`);
+    if (withExt instanceof TFile) return withExt;
+  }
+  return null;
 }
 
 /** Resolves the display title for a source note (frontmatter title if enabled, else file basename). */
@@ -89,14 +114,42 @@ function applyEditsToEditor(editor: Editor, edits: TextEdit[]): void {
   });
 }
 
+function computePostEditUtf16Range(original: Utf16Range, edits: TextEdit[]): Utf16Range {
+  if (edits.length === 0) return original;
+  let totalDelta = 0;
+  for (const edit of edits) {
+    totalDelta += edit.replacement.length - (edit.end_utf16 - edit.start_utf16);
+  }
+  const start = Math.min(original.start, edits[0].start_utf16);
+  const lastEdit = edits[edits.length - 1];
+  const end = Math.max(original.end, lastEdit.end_utf16) + totalDelta;
+  return { start, end: Math.max(start, end) };
+}
+
 /** Resolves the active selection from either Editing/Live Preview or Reading View. */
 export async function resolveActiveSelection(
   app: App,
   view: MarkdownView,
-  explicitDomRange?: Range,
+  options: {
+    explicitDomRange?: Range;
+    explicitUtf16Range?: Utf16Range;
+  } = {},
 ): Promise<ActiveSelectionContext | null> {
   const file = view.file;
   if (!file) return null;
+
+  if (options.explicitUtf16Range) {
+    const isEditor = view.getMode() === 'source';
+    const sourceMarkdown = isEditor ? view.editor.getValue() : await app.vault.read(file);
+    return {
+      file,
+      view,
+      mode: isEditor ? 'editor' : 'reading',
+      sourceMarkdown,
+      startUtf16: options.explicitUtf16Range.start,
+      endUtf16: options.explicitUtf16Range.end,
+    };
+  }
 
   if (view.getMode() === 'source') {
     const editor = view.editor;
@@ -123,7 +176,7 @@ export async function resolveActiveSelection(
   const previewRoot = view.containerEl.querySelector<HTMLElement>('.markdown-preview-view');
   const domSelection = view.containerEl.ownerDocument.getSelection();
   const range =
-    explicitDomRange ??
+    options.explicitDomRange ??
     (domSelection && domSelection.rangeCount > 0 && !domSelection.isCollapsed
       ? domSelection.getRangeAt(0)
       : undefined);
@@ -169,6 +222,7 @@ export async function executeCapture(
   options: {
     targetFile?: TFile | null;
     explicitDomRange?: Range;
+    explicitUtf16Range?: Utf16Range;
   } = {},
 ): Promise<boolean> {
   const sourceFile = view.file;
@@ -179,7 +233,10 @@ export async function executeCapture(
     return false;
   }
 
-  const selectionCtx = await resolveActiveSelection(app, view, options.explicitDomRange);
+  const selectionCtx = await resolveActiveSelection(app, view, {
+    explicitDomRange: options.explicitDomRange,
+    explicitUtf16Range: options.explicitUtf16Range,
+  });
   if (!selectionCtx) return false;
 
   const now = moment();
@@ -306,14 +363,18 @@ export async function executeCapture(
   return true;
 }
 
-/** Applies cross-paragraph `==...==` highlight edits only without touching any target note. */
+/**
+ * Applies cross-paragraph `==...==` highlight edits only without touching any target note,
+ * returning the post-edit UTF-16 range so the caller can immediately open the 2-row capture popover.
+ */
 export async function executeHighlightOnly(
   app: App,
   view: MarkdownView,
   explicitDomRange?: Range,
-): Promise<boolean> {
-  const selectionCtx = await resolveActiveSelection(app, view, explicitDomRange);
-  if (!selectionCtx) return false;
+  options: { silentNotice?: boolean } = {},
+): Promise<HighlightOnlyResult> {
+  const selectionCtx = await resolveActiveSelection(app, view, { explicitDomRange });
+  if (!selectionCtx) return { ok: false, alreadyHighlighted: false };
 
   try {
     const plan = await planHighlightOnlyWasm({
@@ -324,9 +385,16 @@ export async function executeHighlightOnly(
       anchor_mode: 'text-quote',
     });
 
+    const originalRange: Utf16Range = {
+      start: selectionCtx.startUtf16,
+      end: selectionCtx.endUtf16,
+    };
+
     if (plan.already_highlighted || plan.edits.length === 0) {
-      new Notice(t('notice.alreadyHighlighted'));
-      return false;
+      if (!options.silentNotice) {
+        new Notice(t('notice.alreadyHighlighted'));
+      }
+      return { ok: true, alreadyHighlighted: true, utf16Range: originalRange };
     }
 
     if (selectionCtx.mode === 'editor') {
@@ -335,8 +403,15 @@ export async function executeHighlightOnly(
       await app.vault.process(selectionCtx.file, () => plan.updated_markdown);
     }
 
-    new Notice(t('notice.highlightedOnly'));
-    return true;
+    if (!options.silentNotice) {
+      new Notice(t('notice.highlightedOnly'));
+    }
+
+    return {
+      ok: true,
+      alreadyHighlighted: false,
+      utf16Range: computePostEditUtf16Range(originalRange, plan.edits),
+    };
   } catch (error) {
     if (error instanceof MarginWasmError) {
       showWasmErrorNotice(error);
@@ -347,6 +422,6 @@ export async function executeHighlightOnly(
         }),
       );
     }
-    return false;
+    return { ok: false, alreadyHighlighted: false };
   }
 }
