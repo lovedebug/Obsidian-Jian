@@ -39,6 +39,9 @@ interface EditorWithCm {
  */
 export class HighlightPopoverController {
   private popoverEl: HTMLElement | null = null;
+  private openedAt = 0;
+  private suppressAutoUntil = 0;
+  private lastMarkerCounts = new WeakMap<Editor, number>();
 
   constructor(
     private readonly app: App,
@@ -58,7 +61,11 @@ export class HighlightPopoverController {
         this.hide();
       }
     };
-    const onScroll = () => this.hide();
+    const onScroll = () => {
+      // Ignore layout-shift scroll events fired immediately after opening or applying edits.
+      if (Date.now() - this.openedAt < 250) return;
+      this.hide();
+    };
     const onResize = () => this.hide();
 
     doc.addEventListener('contextmenu', onContextMenu, true);
@@ -80,6 +87,80 @@ export class HighlightPopoverController {
   hide(): void {
     this.popoverEl?.remove();
     this.popoverEl = null;
+  }
+
+  /** Suppresses native `editor-change` auto-trigger while Jian itself mutates the editor. */
+  suppressAutoTrigger(ms = 400): void {
+    this.suppressAutoUntil = Date.now() + ms;
+  }
+
+  /** Seeds the baseline `==` marker count when a note becomes active. */
+  seedEditorBaseline(view: MarkdownView | null): void {
+    if (!view || view.getMode() !== 'source') return;
+    this.lastMarkerCounts.set(view.editor, countHighlightMarkers(view.editor.getValue()));
+  }
+
+  /**
+   * Automatically opens the capture popover when the user highlights text via Obsidian's
+   * built-in "Toggle highlight" command or finishes wrapping text in `==...==`.
+   */
+  handleEditorChange(editor: Editor, view: MarkdownView): void {
+    const value = editor.getValue();
+    const nextCount = countHighlightMarkers(value);
+    const prevCount = this.lastMarkerCounts.get(editor);
+    this.lastMarkerCounts.set(editor, nextCount);
+
+    const settings = this.getSettings();
+    if (!settings.showSelectionPopup || !view.file) return;
+    if (Date.now() < this.suppressAutoUntil) return;
+    if (!isPathAllowedByWhitelist(view.file.path, settings.sourceFolderWhitelist)) return;
+
+    const selections = editor.listSelections();
+    if (!selections.length) return;
+    const primary = selections[0];
+    const start = Math.min(editor.posToOffset(primary.anchor), editor.posToOffset(primary.head));
+    const end = Math.max(editor.posToOffset(primary.anchor), editor.posToOffset(primary.head));
+
+    const addedPair = prevCount !== undefined && nextCount >= prevCount + 2;
+    const addedClosing = prevCount !== undefined && nextCount === prevCount + 1 && nextCount % 2 === 0;
+    const wrappedSelection =
+      end > start &&
+      start >= 2 &&
+      value.slice(start - 2, start) === '==' &&
+      value.slice(end, end + 2) === '==';
+    const includedSelection =
+      end - start > 4 &&
+      value.slice(start, start + 2) === '==' &&
+      value.slice(end - 2, end) === '==';
+
+    let targetRange: Utf16Range | null = null;
+    if (wrappedSelection && (addedPair || prevCount === undefined)) {
+      targetRange = { start: start - 2, end: end + 2 };
+    } else if (includedSelection && (addedPair || prevCount === undefined)) {
+      targetRange = { start, end };
+    } else if (
+      (addedPair || addedClosing) &&
+      start === end &&
+      start >= 4 &&
+      value.slice(start - 2, start) === '=='
+    ) {
+      targetRange = { start: start - 2, end: start - 2 };
+    }
+
+    if (!targetRange) return;
+
+    const doc = view.containerEl.ownerDocument;
+    const rangeToCapture = targetRange;
+    const win = doc.defaultView;
+    const open = () => {
+      const anchor = this.resolveSelectionAnchor(doc, view, rangeToCapture.end);
+      this.showForHighlight(doc, view, anchor, { explicitUtf16Range: rangeToCapture });
+    };
+    if (win) {
+      win.requestAnimationFrame(open);
+    } else {
+      open();
+    }
   }
 
   /** Programmatically opens the popover right after running `Highlight selection`. */
@@ -216,6 +297,7 @@ export class HighlightPopoverController {
     target: PopoverCaptureTarget,
   ): void {
     this.hide();
+    this.openedAt = Date.now();
 
     const settings = this.getSettings();
     const defaultFile = resolveDefaultTargetFile(this.app, settings);
@@ -370,4 +452,18 @@ export class HighlightPopoverController {
       }
     });
   }
+}
+
+function countHighlightMarkers(text: string): number {
+  let count = 0;
+  let idx = 0;
+  while (idx < text.length - 1) {
+    if (text[idx] === '=' && text[idx + 1] === '=') {
+      count++;
+      idx += 2;
+    } else {
+      idx++;
+    }
+  }
+  return count;
 }

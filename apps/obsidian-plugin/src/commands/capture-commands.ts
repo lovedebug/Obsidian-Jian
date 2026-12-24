@@ -85,14 +85,22 @@ async function runHighlightAndPopover(
   const anchor = popover.resolveSelectionAnchor(doc, view);
   const showPopover = getSettings().showSelectionPopup;
 
+  popover.suppressAutoTrigger();
   const result = await executeHighlightOnly(app, view, explicitDomRange, {
     silentNotice: showPopover,
   });
 
   if (result.ok && showPopover && result.utf16Range) {
-    popover.showForHighlight(doc, view, anchor, {
-      explicitUtf16Range: result.utf16Range,
-    });
+    const range = result.utf16Range;
+    const open = () => {
+      popover.showForHighlight(doc, view, anchor, { explicitUtf16Range: range });
+    };
+    const win = doc.defaultView;
+    if (win) {
+      win.requestAnimationFrame(open);
+    } else {
+      open();
+    }
   }
 }
 
@@ -116,6 +124,7 @@ export function registerCaptureCommandsAndMenus(
       const view = app.workspace.getActiveViewOfType(MarkdownView);
       if (!view || !view.file) return false;
       if (checking) return true;
+      popover.suppressAutoTrigger();
       void executeCapture(app, getSettings(), view);
       return true;
     },

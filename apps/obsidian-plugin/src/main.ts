@@ -1,4 +1,4 @@
-import { Plugin } from 'obsidian';
+import { MarkdownView, Plugin } from 'obsidian';
 
 import { registerCaptureCommandsAndMenus } from './commands/capture-commands';
 import { clearReadingViewHighlight } from './services/excerpt-anchor';
@@ -32,6 +32,21 @@ export default class JianPlugin extends Plugin {
       },
     );
     this.detachHighlightPopover = this.highlightPopover.attach(document);
+
+    this.registerEvent(
+      this.app.workspace.on('active-leaf-change', () => {
+        const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+        this.highlightPopover?.seedEditorBaseline(view);
+      }),
+    );
+
+    this.registerEvent(
+      this.app.workspace.on('editor-change', (editor, info) => {
+        if (info instanceof MarkdownView) {
+          this.highlightPopover?.handleEditorChange(editor, info);
+        }
+      }),
+    );
 
     registerCaptureCommandsAndMenus(
       this,
