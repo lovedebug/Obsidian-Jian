@@ -12,6 +12,20 @@ export interface ReleaseNoteEntry {
  */
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '0.1.4',
+    date: '2026-12-24',
+    highlights: {
+      en: [
+        'Switched WebAssembly initialization to WebAssembly.compile + initSync so the bundle contains zero network request calls.',
+        'Documented the open-source Rust/WASM module and offline-only privacy guarantee in the README.',
+      ],
+      zh: [
+        '改用 WebAssembly.compile + initSync 初始化内联核心，彻底移除未使用的网络加载兜底代码，实现真正 0 网络调用。',
+        '在中英文 README 中补充了开源 Rust/WASM 模块来源与纯本地隐私说明。',
+      ],
+    },
+  },
+  {
     version: '0.1.3',
     date: '2026-12-24',
     highlights: {

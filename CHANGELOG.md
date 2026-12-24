@@ -2,6 +2,12 @@
 
 All notable changes to **Jian (笺)** will be documented in this file.
 
+## [0.1.4] - 2026-12-24
+
+### Changed
+- Switched WebAssembly initialization to `WebAssembly.compile(wasmBytes)` + `initSync({ module })`, allowing esbuild to tree-shake `wasm-bindgen`'s unused `fetch()` URL loader so `main.js` contains zero network request calls.
+- Documented the open-source Rust/WebAssembly module (`jian_wasm_bg.wasm`) and offline-only behavior in `README.md` and `README.zh-CN.md`.
+
 ## [0.1.3] - 2026-12-24
 
 ### Fixed

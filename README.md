@@ -78,6 +78,10 @@ Click **Locate** to jump directly back to the exact highlighted passage. You can
 1. Install the **BRAT** plugin from Obsidian Community Plugins.
 2. Add beta plugin repository: `lovedebug/Obsidian-Jian`.
 
+## Privacy & WebAssembly
+
+Jian is 100% local-first and makes **zero network requests**. Its core Markdown parsing and highlighting engine (`apps/obsidian-plugin/src/wasm-pkg/jian_wasm_bg.wasm`) is compiled directly from the open-source Rust crates in this repository ([`crates/jian-core`](crates/jian-core) and [`bindings/jian-wasm`](bindings/jian-wasm)) and inlined into `main.js`. Anyone can reproduce it from source with `npm run build:all`.
+
 ## License
 
 Licensed under the [MIT + No Capture License (MITNC-1.1)](LICENSE).

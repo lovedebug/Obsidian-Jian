@@ -1,5 +1,6 @@
-import initWasm, {
+import {
   extract_highlights_json,
+  initSync,
   locate_quote_json,
   plan_capture_json,
   plan_highlight_only_json,
@@ -109,7 +110,11 @@ let initPromise: Promise<void> | null = null;
 /** Initializes the inlined Rust WebAssembly core once (zero external files or network requests). */
 export async function ensureWasmReady(): Promise<void> {
   if (!initPromise) {
-    initPromise = initWasm({ module_or_path: wasmBytes }).then(() => undefined);
+    // esbuild inlines `.wasm` imports as `Uint8Array` via `loader: { '.wasm': 'binary' }`.
+    const binary = wasmBytes as unknown as BufferSource;
+    initPromise = WebAssembly.compile(binary).then((compiled) => {
+      initSync({ module: compiled });
+    });
   }
   await initPromise;
 }
