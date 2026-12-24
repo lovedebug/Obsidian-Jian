@@ -34,8 +34,10 @@ Pushing a `*.*.*` tag automatically:
 4. Runs `npm test` (Rust + Vitest).
 5. Publishes a GitHub Release attaching the exact 3 files Obsidian expects (`main.js`, `manifest.json`, `styles.css`) with both curated `CHANGELOG.md` highlights and GitHub's auto-generated commit/PR notes (`generate_release_notes: true`).
 
-## 3. Submitting to Obsidian Community Plugins
+## 3. Submitting to Obsidian Community Directory
 
 1. Ensure at least one public GitHub Release exists with `main.js`, `manifest.json`, and `styles.css` attached (exact version tag without `v`).
 2. Run `npm run lint` locally and confirm 0 `eslint-plugin-obsidianmd` errors.
-3. Open a PR adding `jian` to [`obsidianmd/obsidian-releases`](https://github.com/obsidianmd/obsidian-releases) (`community-plugins.json`). The official Obsidian review bot will automatically run validation checks on the PR.
+3. Sign in at [`https://community.obsidian.md`](https://community.obsidian.md) with your Obsidian account and connect your GitHub account.
+4. Go to **Plugins → New plugin**, enter `https://github.com/lovedebug/Obsidian-Jian`, and click **Submit**.
+5. The directory automatically scans your manifest, release assets, source code, and build verification, then lets you publish once all checks pass.
