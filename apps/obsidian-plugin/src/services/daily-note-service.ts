@@ -47,9 +47,7 @@ export async function resolveDailyNoteConfig(
   app: App,
   settings: MarginSettings,
 ): Promise<ResolvedDailyNoteConfig> {
-  const core = settings.useCoreDailyNotesSettings
-    ? await readCoreDailyNoteConfig(app)
-    : null;
+  const core = await readCoreDailyNoteConfig(app);
 
   const folderOverride = cleanVaultSubpath(settings.dailyNoteFolder);
   const formatOverride = settings.dailyNoteFormat.trim();

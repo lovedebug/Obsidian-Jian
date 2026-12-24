@@ -1,54 +1,51 @@
 export type AnchorMode = 'text-quote' | 'block-id';
 
 export interface MarginSettings {
-  /** Prefer Obsidian core Daily Notes settings when available. */
-  useCoreDailyNotesSettings: boolean;
-  /** Optional override for the daily note folder (falls back to "Daily" when core setting is unavailable). */
-  dailyNoteFolder: string;
-  /** Optional override for the daily note date format (falls back to "YYYY-MM-DD"). */
-  dailyNoteFormat: string;
-  /** Optional override for the daily note template file path. */
-  dailyNoteTemplate: string;
-  /** Automatically create today's daily note if it does not exist. */
-  autoCreateDailyNote: boolean;
+  /** Show floating capture toolbar near selected text in editing and reading views. */
+  showSelectionPopup: boolean;
   /** Level-2 heading under which captured highlights are grouped. */
   sectionHeading: string;
-  /** Prefer YAML frontmatter `title` over file name for the article subheading. */
-  useFrontmatterTitle: boolean;
-  /** Optional newline- or comma-separated list of allowed source folders. Empty allows all vault notes. */
-  sourceFolderWhitelist: string;
-  /** Default: `text-quote` (writes `==highlight==` only, no `^block-id`). Optional: `block-id`. */
-  anchorMode: AnchorMode;
-  /** In text-quote mode, include a native `[[file|title]]` link alongside the exact `obsidian://margin` link for backlinks and graph view. */
-  includeFileLink: boolean;
-  /** Optional custom alias for the source jump link (empty uses locale default). */
-  linkAlias: string;
   /** Customizable excerpt template supporting {{content}}, {{source_link}}, {{file_link}}, {{excerpt_link}}, {{title}}, {{section}}, {{block_id}}, {{date}}, {{time}}. */
   excerptTemplate: string;
-  /** Show floating capture toolbar after selecting text in editing or reading view. */
-  showSelectionPopup: boolean;
-  /** Show the "Capture to note..." button in the floating popup. */
-  popupShowNotePickerAction: boolean;
-  /** Show the "Highlight only" button in the floating popup. */
-  popupShowHighlightOnlyAction: boolean;
+  /** Automatically create today's daily note if it does not exist. */
+  autoCreateDailyNote: boolean;
+  /** Optional override for daily note folder (empty follows Obsidian's built-in Daily Notes settings, fallback "Daily"). */
+  dailyNoteFolder: string;
+  /** Optional override for daily note date format (empty follows built-in settings, fallback "YYYY-MM-DD"). */
+  dailyNoteFormat: string;
+  /** Optional override for daily note template file path (empty follows built-in settings). */
+  dailyNoteTemplate: string;
+  /** Link anchor mode: `text-quote` keeps source clean without ^block-id; `block-id` appends ^xxxxxx. */
+  anchorMode: AnchorMode;
+  /** In text-quote mode, include a native `[[file|title]]` link beside the locate link for backlinks and graph view. */
+  includeFileLink: boolean;
+  /** Optional custom label for the source jump link (empty uses language default). */
+  linkAlias: string;
+  /** Prefer YAML `title` property over file name for the article group heading. */
+  useFrontmatterTitle: boolean;
+  /** Optional newline- or comma-separated folders allowed for capture. Empty allows all notes. */
+  sourceFolderWhitelist: string;
+  /** Show a "What's new" modal once after upgrading to a new version of Margin. */
+  showReleaseNotesOnUpdate: boolean;
+  /** Internal tracker for the last version whose release notes were displayed. */
+  lastSeenVersion: string;
 }
 
 export const DEFAULT_EXCERPT_TEMPLATE = '- {{content}}\n\n  Source: {{source_link}}';
 
 export const DEFAULT_SETTINGS: MarginSettings = {
-  useCoreDailyNotesSettings: true,
+  showSelectionPopup: true,
+  sectionHeading: 'Reading Highlights',
+  excerptTemplate: DEFAULT_EXCERPT_TEMPLATE,
+  autoCreateDailyNote: true,
   dailyNoteFolder: '',
   dailyNoteFormat: '',
   dailyNoteTemplate: '',
-  autoCreateDailyNote: true,
-  sectionHeading: 'Reading Highlights',
-  useFrontmatterTitle: false,
-  sourceFolderWhitelist: '',
   anchorMode: 'text-quote',
   includeFileLink: true,
   linkAlias: '',
-  excerptTemplate: DEFAULT_EXCERPT_TEMPLATE,
-  showSelectionPopup: true,
-  popupShowNotePickerAction: true,
-  popupShowHighlightOnlyAction: true,
+  useFrontmatterTitle: false,
+  sourceFolderWhitelist: '',
+  showReleaseNotesOnUpdate: true,
+  lastSeenVersion: '',
 };

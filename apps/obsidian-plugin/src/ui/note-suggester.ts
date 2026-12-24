@@ -1,6 +1,6 @@
 import { App, FuzzySuggestModal, TFile } from 'obsidian';
 
-import { t } from './i18n';
+import { t } from '../services/i18n';
 
 /** Fuzzy modal allowing users to pick any Markdown note in the vault as a capture target. */
 export class TargetNoteSuggestModal extends FuzzySuggestModal<TFile> {

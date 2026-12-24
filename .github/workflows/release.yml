@@ -23,6 +23,26 @@ jobs:
             exit 1
           fi
 
+      - name: Extract release notes from CHANGELOG.md
+        id: changelog
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const tag = process.env.GITHUB_REF_NAME;
+            let body = "";
+            if (fs.existsSync("CHANGELOG.md")) {
+              const lines = fs.readFileSync("CHANGELOG.md", "utf8").split(/\r?\n/);
+              const startIdx = lines.findIndex((l) => l.startsWith(`## [${tag}]`));
+              if (startIdx >= 0) {
+                const rest = lines.slice(startIdx + 1);
+                const nextIdx = rest.findIndex((l) => l.startsWith("## ["));
+                const slice = nextIdx >= 0 ? rest.slice(0, nextIdx) : rest;
+                body = slice.join("\n").trim() + "\n";
+              }
+            }
+            fs.writeFileSync("release-notes.md", body, "utf8");
+          '
+
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -46,8 +66,9 @@ jobs:
       - name: Create GitHub Release with Obsidian artifacts
         uses: softprops/action-gh-release@v2
         with:
+          body_path: release-notes.md
+          generate_release_notes: true
           files: |
             main.js
             manifest.json
             styles.css
-          generate_release_notes: true

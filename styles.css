@@ -64,7 +64,7 @@
   color: inherit;
 }
 
-/* Settings tab live template preview */
+/* Settings tab template preview & collapsible Advanced drawer */
 .margin-template-textarea {
   width: 100%;
   min-width: 260px;
@@ -94,4 +94,120 @@
   font-family: var(--font-monospace);
   font-size: var(--font-ui-smaller, 12px);
   color: var(--text-normal);
+}
+
+.margin-advanced-details {
+  margin-top: 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m, 8px);
+  background-color: var(--background-primary);
+}
+
+.margin-advanced-summary {
+  padding: 10px 14px;
+  font-weight: var(--font-semibold, 600);
+  font-size: var(--font-ui-medium, 14px);
+  color: var(--text-normal);
+  cursor: pointer;
+  user-select: none;
+}
+
+.margin-advanced-body {
+  padding: 0 14px 8px 14px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+/* Release notes modal */
+.margin-release-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.margin-release-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-m, 8px);
+  background-color: var(--background-secondary);
+  color: var(--interactive-accent);
+  flex-shrink: 0;
+}
+
+.margin-release-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.margin-release-title-wrap h2 {
+  margin: 0;
+  font-size: 1.15em;
+}
+
+.margin-release-subtitle {
+  margin-top: 2px;
+  font-size: var(--font-ui-smaller, 12px);
+  color: var(--text-muted);
+}
+
+.margin-release-list {
+  max-height: 50vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.margin-release-entry + .margin-release-entry {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.margin-release-entry-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.margin-release-version {
+  font-weight: var(--font-semibold, 600);
+  color: var(--text-normal);
+}
+
+.margin-release-date {
+  font-size: var(--font-ui-smaller, 12px);
+  color: var(--text-muted);
+}
+
+.margin-release-bullets {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--font-ui-small, 13px);
+  line-height: 1.5;
+}
+
+.margin-release-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.margin-release-link {
+  font-size: var(--font-ui-small, 13px);
+}
+
+.margin-release-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }

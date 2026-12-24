@@ -1,8 +1,9 @@
 import { App, MarkdownView, moment, setIcon } from 'obsidian';
 
 import type { MarginSettings } from '../settings/types';
-import { executeCapture, executeHighlightOnly, isPathAllowedByWhitelist } from './capture-service';
-import { t } from './i18n';
+import { executeCapture, executeHighlightOnly, isPathAllowedByWhitelist } from '../services/capture-service';
+import { t } from '../services/i18n';
+import { MARGIN_ICON_ID } from './icons';
 import { promptForTargetNote } from './note-suggester';
 
 interface PopupAction {
@@ -13,7 +14,7 @@ interface PopupAction {
 
 /**
  * Floating capture toolbar shown near selected text in both Editing/Live Preview
- * and Reading View (inspired by the user's reference mockup and qiaomu-ai-rss).
+ * and Reading View.
  */
 export class SelectionPopupController {
   private popupEl: HTMLElement | null = null;
@@ -163,17 +164,14 @@ export class SelectionPopupController {
     const actions: PopupAction[] = [
       {
         label: t('menu.captureDailyDated', { date: todayLabel }),
-        icon: 'calendar',
+        icon: MARGIN_ICON_ID,
         run: async () => {
           await executeCapture(this.app, this.getSettings(), view, {
             explicitDomRange: capturedRange,
           });
         },
       },
-    ];
-
-    if (settings.popupShowNotePickerAction) {
-      actions.push({
+      {
         label: t('menu.captureNote'),
         icon: 'file-plus',
         run: async () => {
@@ -184,18 +182,15 @@ export class SelectionPopupController {
             explicitDomRange: capturedRange,
           });
         },
-      });
-    }
-
-    if (settings.popupShowHighlightOnlyAction) {
-      actions.push({
+      },
+      {
         label: t('menu.highlightOnly'),
         icon: 'highlighter',
         run: async () => {
           await executeHighlightOnly(this.app, view, capturedRange);
         },
-      });
-    }
+      },
+    ];
 
     this.renderPopup(doc, rect, actions);
   }
@@ -239,10 +234,7 @@ export class SelectionPopupController {
 
     const belowY = rect.bottom + 8;
     const aboveY = rect.top - popupH - 8;
-    const y =
-      belowY + popupH <= viewportH - 8
-        ? belowY
-        : Math.max(8, aboveY);
+    const y = belowY + popupH <= viewportH - 8 ? belowY : Math.max(8, aboveY);
 
     popup.setCssProps({
       '--margin-popup-x': `${Math.round(x)}px`,

@@ -7,6 +7,7 @@ import { AnchorMode, DEFAULT_EXCERPT_TEMPLATE, DEFAULT_SETTINGS, MarginSettings 
 export interface MarginSettingsPlugin extends Plugin {
   settings: MarginSettings;
   saveSettings(): Promise<void>;
+  openReleaseNotes(): void;
 }
 
 interface ObsidianSettingsManager {
@@ -18,6 +19,21 @@ interface ObsidianSettingsManager {
       onChanged?: () => void;
     };
   };
+}
+
+export function openHotkeysForMargin(app: App): void {
+  const settingManager = (app as unknown as { setting?: ObsidianSettingsManager }).setting;
+  if (settingManager?.open && settingManager.openTabById) {
+    settingManager.open();
+    settingManager.openTabById('hotkeys');
+    const search = settingManager.activeTab?.searchComponent;
+    if (search?.setValue) {
+      search.setValue('Margin');
+      search.onChanged?.();
+    }
+    return;
+  }
+  new Notice(t('notice.hotkeysHint'));
 }
 
 export class MarginSettingTab extends PluginSettingTab {
@@ -32,8 +48,8 @@ export class MarginSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
 
-    // Shortcuts section (1-click bridge to Obsidian Hotkeys without hardcoding default hotkeys)
-    new Setting(containerEl).setName(t('settings.heading.shortcuts')).setHeading();
+    // 1. Everyday settings (clean, concise, zero jargon)
+    new Setting(containerEl).setName(t('settings.heading.general')).setHeading();
 
     new Setting(containerEl)
       .setName(t('settings.hotkey.name'))
@@ -42,61 +58,17 @@ export class MarginSettingTab extends PluginSettingTab {
         btn
           .setButtonText(t('settings.hotkey.button'))
           .setCta()
-          .onClick(() => {
-            this.openHotkeysForMargin();
-          });
+          .onClick(() => openHotkeysForMargin(this.app));
       });
 
-    // Daily Note section
-    new Setting(containerEl).setName(t('settings.heading.dailyNote')).setHeading();
-
     new Setting(containerEl)
-      .setName(t('settings.useCoreDaily.name'))
-      .setDesc(t('settings.useCoreDaily.desc'))
+      .setName(t('settings.popup.name'))
+      .setDesc(t('settings.popup.desc'))
       .addToggle((toggle) => {
-        toggle.setValue(this.plugin.settings.useCoreDailyNotesSettings).onChange((value) => {
-          this.plugin.settings.useCoreDailyNotesSettings = value;
+        toggle.setValue(this.plugin.settings.showSelectionPopup).onChange((value) => {
+          this.plugin.settings.showSelectionPopup = value;
           void this.plugin.saveSettings();
         });
-      });
-
-    new Setting(containerEl)
-      .setName(t('settings.dailyFolder.name'))
-      .setDesc(t('settings.dailyFolder.desc'))
-      .addText((text) => {
-        text
-          .setPlaceholder('Daily')
-          .setValue(this.plugin.settings.dailyNoteFolder)
-          .onChange((value) => {
-            this.plugin.settings.dailyNoteFolder = value.trim();
-            void this.plugin.saveSettings();
-          });
-      });
-
-    new Setting(containerEl)
-      .setName(t('settings.dailyFormat.name'))
-      .setDesc(t('settings.dailyFormat.desc'))
-      .addText((text) => {
-        text
-          .setPlaceholder(t('settings.dailyFormat.placeholder'))
-          .setValue(this.plugin.settings.dailyNoteFormat)
-          .onChange((value) => {
-            this.plugin.settings.dailyNoteFormat = value.trim();
-            void this.plugin.saveSettings();
-          });
-      });
-
-    new Setting(containerEl)
-      .setName(t('settings.dailyTemplate.name'))
-      .setDesc(t('settings.dailyTemplate.desc'))
-      .addText((text) => {
-        text
-          .setPlaceholder('Templates/Daily.md')
-          .setValue(this.plugin.settings.dailyNoteTemplate)
-          .onChange((value) => {
-            this.plugin.settings.dailyNoteTemplate = value.trim();
-            void this.plugin.saveSettings();
-          });
       });
 
     new Setting(containerEl)
@@ -109,9 +81,6 @@ export class MarginSettingTab extends PluginSettingTab {
         });
       });
 
-    // Capture & Template section
-    new Setting(containerEl).setName(t('settings.heading.capture')).setHeading();
-
     new Setting(containerEl)
       .setName(t('settings.sectionHeading.name'))
       .setDesc(t('settings.sectionHeading.desc'))
@@ -122,77 +91,6 @@ export class MarginSettingTab extends PluginSettingTab {
           .onChange((value) => {
             this.plugin.settings.sectionHeading = value;
             void this.plugin.saveSettings();
-          });
-      });
-
-    new Setting(containerEl)
-      .setName(t('settings.useFrontmatterTitle.name'))
-      .setDesc(t('settings.useFrontmatterTitle.desc'))
-      .addToggle((toggle) => {
-        toggle.setValue(this.plugin.settings.useFrontmatterTitle).onChange((value) => {
-          this.plugin.settings.useFrontmatterTitle = value;
-          void this.plugin.saveSettings();
-        });
-      });
-
-    new Setting(containerEl)
-      .setName(t('settings.whitelist.name'))
-      .setDesc(t('settings.whitelist.desc'))
-      .addTextArea((area) => {
-        area
-          .setPlaceholder(t('settings.whitelist.placeholder'))
-          .setValue(this.plugin.settings.sourceFolderWhitelist)
-          .onChange((value) => {
-            this.plugin.settings.sourceFolderWhitelist = value;
-            void this.plugin.saveSettings();
-          });
-        area.inputEl.rows = 3;
-      });
-
-    new Setting(containerEl)
-      .setName(t('settings.anchorMode.name'))
-      .setDesc(t('settings.anchorMode.desc'))
-      .addDropdown((dropdown) => {
-        dropdown
-          .addOption('text-quote', t('settings.anchorMode.textQuote'))
-          .addOption('block-id', t('settings.anchorMode.blockId'))
-          .setValue(this.plugin.settings.anchorMode)
-          .onChange((value) => {
-            this.plugin.settings.anchorMode = value as AnchorMode;
-            void this.plugin.saveSettings().then(() => {
-              this.display();
-            });
-          });
-      });
-
-    if (this.plugin.settings.anchorMode === 'text-quote') {
-      new Setting(containerEl)
-        .setName(t('settings.includeFileLink.name'))
-        .setDesc(t('settings.includeFileLink.desc'))
-        .addToggle((toggle) => {
-          toggle.setValue(this.plugin.settings.includeFileLink).onChange((value) => {
-            this.plugin.settings.includeFileLink = value;
-            void this.plugin.saveSettings().then(() => {
-              void refreshPreview();
-            });
-          });
-        });
-    }
-
-    new Setting(containerEl)
-      .setName(t('settings.linkAlias.name'))
-      .setDesc(t('settings.linkAlias.desc'))
-      .addText((text) => {
-        text
-          .setPlaceholder(
-            this.plugin.settings.anchorMode === 'block-id' ? t('link.source') : t('link.locate'),
-          )
-          .setValue(this.plugin.settings.linkAlias)
-          .onChange((value) => {
-            this.plugin.settings.linkAlias = value;
-            void this.plugin.saveSettings().then(() => {
-              void refreshPreview();
-            });
           });
       });
 
@@ -265,56 +163,140 @@ export class MarginSettingTab extends PluginSettingTab {
           });
       });
 
-    // Place the live preview directly below the template textarea
     templateSetting.settingEl.after(previewWrap);
     void refreshPreview();
 
-    // Selection popup section
-    new Setting(containerEl).setName(t('settings.heading.interaction')).setHeading();
+    // 2. Collapsible Advanced drawer (keeps Settings clean for 90% of users)
+    const advancedDetails = containerEl.createEl('details', { cls: 'margin-advanced-details' });
+    advancedDetails.createEl('summary', {
+      cls: 'margin-advanced-summary',
+      text: t('settings.advanced.summary'),
+    });
+    const advancedBody = advancedDetails.createDiv({ cls: 'margin-advanced-body' });
 
-    new Setting(containerEl)
-      .setName(t('settings.popup.name'))
-      .setDesc(t('settings.popup.desc'))
-      .addToggle((toggle) => {
-        toggle.setValue(this.plugin.settings.showSelectionPopup).onChange((value) => {
-          this.plugin.settings.showSelectionPopup = value;
-          void this.plugin.saveSettings();
-        });
+    new Setting(advancedBody)
+      .setName(t('settings.anchorMode.name'))
+      .setDesc(t('settings.anchorMode.desc'))
+      .addDropdown((dropdown) => {
+        dropdown
+          .addOption('text-quote', t('settings.anchorMode.textQuote'))
+          .addOption('block-id', t('settings.anchorMode.blockId'))
+          .setValue(this.plugin.settings.anchorMode)
+          .onChange((value) => {
+            this.plugin.settings.anchorMode = value as AnchorMode;
+            void this.plugin.saveSettings().then(() => {
+              this.display();
+            });
+          });
       });
 
-    new Setting(containerEl)
-      .setName(t('settings.popupNotePicker.name'))
-      .setDesc(t('settings.popupNotePicker.desc'))
-      .addToggle((toggle) => {
-        toggle.setValue(this.plugin.settings.popupShowNotePickerAction).onChange((value) => {
-          this.plugin.settings.popupShowNotePickerAction = value;
-          void this.plugin.saveSettings();
+    if (this.plugin.settings.anchorMode === 'text-quote') {
+      new Setting(advancedBody)
+        .setName(t('settings.includeFileLink.name'))
+        .setDesc(t('settings.includeFileLink.desc'))
+        .addToggle((toggle) => {
+          toggle.setValue(this.plugin.settings.includeFileLink).onChange((value) => {
+            this.plugin.settings.includeFileLink = value;
+            void this.plugin.saveSettings().then(() => {
+              void refreshPreview();
+            });
+          });
         });
-      });
-
-    new Setting(containerEl)
-      .setName(t('settings.popupHighlightOnly.name'))
-      .setDesc(t('settings.popupHighlightOnly.desc'))
-      .addToggle((toggle) => {
-        toggle.setValue(this.plugin.settings.popupShowHighlightOnlyAction).onChange((value) => {
-          this.plugin.settings.popupShowHighlightOnlyAction = value;
-          void this.plugin.saveSettings();
-        });
-      });
-  }
-
-  private openHotkeysForMargin(): void {
-    const settingManager = (this.app as unknown as { setting?: ObsidianSettingsManager }).setting;
-    if (settingManager?.open && settingManager.openTabById) {
-      settingManager.open();
-      settingManager.openTabById('hotkeys');
-      const search = settingManager.activeTab?.searchComponent;
-      if (search?.setValue) {
-        search.setValue('Margin');
-        search.onChanged?.();
-      }
-      return;
     }
-    new Notice(t('notice.hotkeysHint'));
+
+    new Setting(advancedBody)
+      .setName(t('settings.linkAlias.name'))
+      .setDesc(t('settings.linkAlias.desc'))
+      .addText((text) => {
+        text
+          .setPlaceholder(
+            this.plugin.settings.anchorMode === 'block-id' ? t('link.source') : t('link.locate'),
+          )
+          .setValue(this.plugin.settings.linkAlias)
+          .onChange((value) => {
+            this.plugin.settings.linkAlias = value;
+            void this.plugin.saveSettings().then(() => {
+              void refreshPreview();
+            });
+          });
+      });
+
+    new Setting(advancedBody)
+      .setName(t('settings.dailyFolder.name'))
+      .setDesc(t('settings.dailyFolder.desc'))
+      .addText((text) => {
+        text
+          .setPlaceholder('Daily')
+          .setValue(this.plugin.settings.dailyNoteFolder)
+          .onChange((value) => {
+            this.plugin.settings.dailyNoteFolder = value.trim();
+            void this.plugin.saveSettings();
+          });
+      });
+
+    new Setting(advancedBody)
+      .setName(t('settings.dailyFormat.name'))
+      .setDesc(t('settings.dailyFormat.desc'))
+      .addText((text) => {
+        text
+          .setPlaceholder(t('settings.dailyFormat.placeholder'))
+          .setValue(this.plugin.settings.dailyNoteFormat)
+          .onChange((value) => {
+            this.plugin.settings.dailyNoteFormat = value.trim();
+            void this.plugin.saveSettings();
+          });
+      });
+
+    new Setting(advancedBody)
+      .setName(t('settings.dailyTemplate.name'))
+      .setDesc(t('settings.dailyTemplate.desc'))
+      .addText((text) => {
+        text
+          .setPlaceholder('Templates/Daily.md')
+          .setValue(this.plugin.settings.dailyNoteTemplate)
+          .onChange((value) => {
+            this.plugin.settings.dailyNoteTemplate = value.trim();
+            void this.plugin.saveSettings();
+          });
+      });
+
+    new Setting(advancedBody)
+      .setName(t('settings.useFrontmatterTitle.name'))
+      .setDesc(t('settings.useFrontmatterTitle.desc'))
+      .addToggle((toggle) => {
+        toggle.setValue(this.plugin.settings.useFrontmatterTitle).onChange((value) => {
+          this.plugin.settings.useFrontmatterTitle = value;
+          void this.plugin.saveSettings();
+        });
+      });
+
+    new Setting(advancedBody)
+      .setName(t('settings.whitelist.name'))
+      .setDesc(t('settings.whitelist.desc'))
+      .addTextArea((area) => {
+        area
+          .setPlaceholder(t('settings.whitelist.placeholder'))
+          .setValue(this.plugin.settings.sourceFolderWhitelist)
+          .onChange((value) => {
+            this.plugin.settings.sourceFolderWhitelist = value;
+            void this.plugin.saveSettings();
+          });
+        area.inputEl.rows = 3;
+      });
+
+    new Setting(advancedBody)
+      .setName(t('settings.releaseNotes.name'))
+      .setDesc(t('settings.releaseNotes.desc'))
+      .addToggle((toggle) => {
+        toggle.setValue(this.plugin.settings.showReleaseNotesOnUpdate).onChange((value) => {
+          this.plugin.settings.showReleaseNotesOnUpdate = value;
+          void this.plugin.saveSettings();
+        });
+      })
+      .addButton((btn) => {
+        btn.setButtonText(t('settings.releaseNotes.button')).onClick(() => {
+          this.plugin.openReleaseNotes();
+        });
+      });
   }
 }

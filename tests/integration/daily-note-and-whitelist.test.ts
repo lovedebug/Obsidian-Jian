@@ -73,4 +73,18 @@ describe('Daily Note, whitelist, template tokens, and i18n services', () => {
     expect(t('command.captureDaily')).toBe('高亮并摘录到今日日记');
     expect(t('notice.capturedTo', { name: '2026-12-24' })).toBe('已摘录到 2026-12-24。');
   });
+
+  it('keeps in-app release notes synchronized with manifest.json version', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const { RELEASE_NOTES } = await import('../../apps/obsidian-plugin/src/data/release-notes');
+
+    const manifest = JSON.parse(
+      readFileSync(resolve(__dirname, '../../manifest.json'), 'utf8'),
+    ) as { version: string };
+    const entry = RELEASE_NOTES.find((item) => item.version === manifest.version);
+    expect(entry).toBeDefined();
+    expect(entry?.highlights.en.length).toBeGreaterThan(0);
+    expect(entry?.highlights.zh.length).toBeGreaterThan(0);
+  });
 });
