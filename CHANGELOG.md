@@ -2,6 +2,11 @@
 
 All notable changes to **Jian (笺)** will be documented in this file.
 
+## [0.1.3] - 2026-12-24
+
+### Fixed
+- Stripped `wasm-bindgen`'s auto-generated `/* eslint-disable */` and `/* tslint:disable */` header comments from committed `.d.ts` files (`src/wasm-pkg/*.d.ts`) to satisfy Obsidian Community Directory's strict ESLint directive policy.
+
 ## [0.1.2] - 2026-12-24
 
 ### Changed

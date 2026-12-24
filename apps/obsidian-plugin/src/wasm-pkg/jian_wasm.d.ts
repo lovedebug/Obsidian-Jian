@@ -1,6 +1,3 @@
-/* tslint:disable */
-/* eslint-disable */
-
 /**
  * Extracts all highlights from a Markdown document (foundation for V2 sync).
  */

@@ -1,5 +1,3 @@
-/* tslint:disable */
-/* eslint-disable */
 export const memory: WebAssembly.Memory;
 export const extract_highlights_json: (a: number, b: number) => [number, number];
 export const locate_quote_json: (a: number, b: number) => [number, number];

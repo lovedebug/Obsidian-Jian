@@ -7,7 +7,7 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/target/**',
       '**/dist/**',
-      'apps/obsidian-plugin/src/wasm-pkg/**',
+      'apps/obsidian-plugin/src/wasm-pkg/*.js',
       'apps/obsidian-plugin/main.js',
       'main.js',
     ],

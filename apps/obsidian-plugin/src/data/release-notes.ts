@@ -12,6 +12,18 @@ export interface ReleaseNoteEntry {
  */
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '0.1.3',
+    date: '2026-12-24',
+    highlights: {
+      en: [
+        'Removed auto-generated eslint-disable headers from committed WebAssembly type declarations for clean Obsidian Community Directory compliance.',
+      ],
+      zh: [
+        '移除 WebAssembly 类型声明文件中自动生成的 eslint-disable 注释，彻底消除 Obsidian 官方插件审核扫描错误。',
+      ],
+    },
+  },
+  {
     version: '0.1.2',
     date: '2026-12-24',
     highlights: {
