@@ -30,7 +30,7 @@ When releasing a new version (e.g. `0.2.0`):
 Pushing a `*.*.*` tag automatically:
 1. Verifies the tag matches `manifest.json` `"version"`.
 2. Extracts the matching `## [x.y.z]` section from `CHANGELOG.md`.
-3. Builds `margin-wasm` (`wasm32-unknown-unknown`) and bundles the inlined single-file `main.js`.
+3. Builds `jian-wasm` (`wasm32-unknown-unknown`) and bundles the inlined single-file `main.js`.
 4. Runs `npm test` (Rust + Vitest).
 5. Publishes a GitHub Release attaching the exact 3 files Obsidian expects (`main.js`, `manifest.json`, `styles.css`) with both curated `CHANGELOG.md` highlights and GitHub's auto-generated commit/PR notes (`generate_release_notes: true`).
 
@@ -38,4 +38,4 @@ Pushing a `*.*.*` tag automatically:
 
 1. Ensure at least one public GitHub Release exists with `main.js`, `manifest.json`, and `styles.css` attached (exact version tag without `v`).
 2. Run `npm run lint` locally and confirm 0 `eslint-plugin-obsidianmd` errors.
-3. Open a PR adding `margin` to [`obsidianmd/obsidian-releases`](https://github.com/obsidianmd/obsidian-releases) (`community-plugins.json`). The official Obsidian review bot will automatically run validation checks on the PR.
+3. Open a PR adding `jian` to [`obsidianmd/obsidian-releases`](https://github.com/obsidianmd/obsidian-releases) (`community-plugins.json`). The official Obsidian review bot will automatically run validation checks on the PR.

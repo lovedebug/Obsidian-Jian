@@ -19,7 +19,7 @@ const EN = {
 
   'modal.pickNotePlaceholder': 'Select a target note...',
 
-  'release.title': 'What\'s new in Margin v{version}',
+  'release.title': 'What\'s new in Jian v{version}',
   'release.subtitle': 'Capture thoughts. Preserve context.',
   'release.fullChangelog': 'View on GitHub',
   'release.gotIt': 'Got it',
@@ -39,9 +39,9 @@ const EN = {
   'notice.captureFailed': 'Capture failed: {reason}',
   'notice.sourceNotFound': 'Source note not found: {path}',
   'notice.excerptNotLocated': 'Opened source note, but the exact excerpt could not be located.',
-  'notice.hotkeysHint': 'Open Settings -> Hotkeys and search for "Margin" to bind Ctrl+Shift+H.',
+  'notice.hotkeysHint': 'Open Settings -> Hotkeys and search for "Jian" to bind Ctrl+Shift+H.',
 
-  'settings.banner.title': 'Margin · 笺',
+  'settings.banner.title': 'Jian · 笺',
   'settings.banner.subtitle': 'Capture thoughts. Preserve context.',
   'settings.banner.changelogTooltip': 'View release notes',
 
@@ -87,7 +87,7 @@ const EN = {
   'settings.whitelist.desc': 'Optional folder restriction (one per line or comma-separated). Leave empty to work in all notes.',
   'settings.whitelist.placeholder': 'Clippings\nArticles',
   'settings.releaseNotes.name': 'Show release notes after updates',
-  'settings.releaseNotes.desc': 'Display a brief summary of what changed once after Margin updates.',
+  'settings.releaseNotes.desc': 'Display a brief summary of what changed once after Jian updates.',
   'settings.releaseNotes.button': 'View release notes',
 } as const;
 
@@ -110,7 +110,7 @@ const ZH: Record<TranslationKey, string> = {
 
   'modal.pickNotePlaceholder': '选择目标笔记...',
 
-  'release.title': '笺（Margin）v{version} 更新记录',
+  'release.title': '笺（Jian）v{version} 更新记录',
   'release.subtitle': 'Capture thoughts. Preserve context.',
   'release.fullChangelog': '在 GitHub 查看完整记录',
   'release.gotIt': '知道了',
@@ -130,9 +130,9 @@ const ZH: Record<TranslationKey, string> = {
   'notice.captureFailed': '摘录失败：{reason}',
   'notice.sourceNotFound': '未找到原文笔记：{path}',
   'notice.excerptNotLocated': '已打开原文，但未能定位到精确摘录片段。',
-  'notice.hotkeysHint': '请在「设置 → 快捷键」中搜索 Margin，为摘录命令绑定 Ctrl+Shift+H。',
+  'notice.hotkeysHint': '请在「设置 → 快捷键」中搜索 Jian，为摘录命令绑定 Ctrl+Shift+H。',
 
-  'settings.banner.title': 'Margin · 笺',
+  'settings.banner.title': 'Jian · 笺',
   'settings.banner.subtitle': 'Capture thoughts. Preserve context.',
   'settings.banner.changelogTooltip': '查看更新记录',
 

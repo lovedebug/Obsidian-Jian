@@ -1,16 +1,16 @@
 [package]
-name = "margin-wasm"
+name = "jian-wasm"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "WebAssembly bindings for margin-core."
+description = "WebAssembly bindings for jian-core."
 
 [lib]
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-margin-core = { path = "../../crates/margin-core" }
+jian-core = { path = "../../crates/jian-core" }
 serde.workspace = true
 serde_json.workspace = true
 wasm-bindgen.workspace = true

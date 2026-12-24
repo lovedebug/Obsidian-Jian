@@ -4,8 +4,8 @@ import initWasm, {
   plan_capture_json,
   plan_highlight_only_json,
   render_template_preview_json,
-} from '../wasm-pkg/margin_wasm';
-import wasmBytes from '../wasm-pkg/margin_wasm_bg.wasm';
+} from '../wasm-pkg/jian_wasm';
+import wasmBytes from '../wasm-pkg/jian_wasm_bg.wasm';
 
 import type { AnchorMode } from '../settings/types';
 import type { TextQuoteSelector } from './excerpt-anchor';
@@ -94,13 +94,13 @@ interface WasmEnvelope<T> {
   };
 }
 
-export class MarginWasmError extends Error {
+export class JianWasmError extends Error {
   constructor(
     public readonly code: string,
     message: string,
   ) {
     super(message);
-    this.name = 'MarginWasmError';
+    this.name = 'JianWasmError';
   }
 }
 
@@ -117,7 +117,7 @@ export async function ensureWasmReady(): Promise<void> {
 function unwrapEnvelope<T>(rawJson: string): T {
   const parsed = JSON.parse(rawJson) as WasmEnvelope<T>;
   if (!parsed.ok) {
-    throw new MarginWasmError(
+    throw new JianWasmError(
       parsed.error?.code ?? 'unknown_error',
       parsed.error?.message ?? 'Unknown WASM error',
     );

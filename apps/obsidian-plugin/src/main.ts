@@ -2,15 +2,15 @@ import { Plugin } from 'obsidian';
 
 import { registerCaptureCommandsAndMenus } from './commands/capture-commands';
 import { clearReadingViewHighlight } from './services/excerpt-anchor';
-import { handleMarginProtocolUri } from './services/protocol-service';
+import { handleJianProtocolUri } from './services/protocol-service';
 import { ensureWasmReady } from './services/wasm-bridge';
-import { MarginSettingTab, openHotkeysForMargin } from './settings/settings-tab';
+import { MarginSettingTab, openHotkeysForJian } from './settings/settings-tab';
 import { DEFAULT_SETTINGS, MarginSettings } from './settings/types';
 import { HighlightPopoverController } from './ui/highlight-popover';
-import { registerMarginIcons } from './ui/icons';
+import { registerJianIcons } from './ui/icons';
 import { ReleaseNotesModal } from './ui/release-notes-modal';
 
-export default class MarginPlugin extends Plugin {
+export default class JianPlugin extends Plugin {
   settings: MarginSettings = { ...DEFAULT_SETTINGS };
   private highlightPopover: HighlightPopoverController | null = null;
   private detachHighlightPopover: (() => void) | null = null;
@@ -18,7 +18,7 @@ export default class MarginPlugin extends Plugin {
   async onload(): Promise<void> {
     await this.loadSettings();
 
-    registerMarginIcons();
+    registerJianIcons();
 
     // Warm up the inlined Rust WebAssembly core in the background.
     void ensureWasmReady();
@@ -33,8 +33,8 @@ export default class MarginPlugin extends Plugin {
       () => this.openReleaseNotes(),
     );
 
-    this.registerObsidianProtocolHandler('margin', (params) => {
-      void handleMarginProtocolUri(this.app, params);
+    this.registerObsidianProtocolHandler('jian', (params) => {
+      void handleJianProtocolUri(this.app, params);
     });
 
     this.addSettingTab(new MarginSettingTab(this.app, this));
@@ -54,7 +54,7 @@ export default class MarginPlugin extends Plugin {
 
   openReleaseNotes(): void {
     new ReleaseNotesModal(this.app, this.manifest.version, () => {
-      openHotkeysForMargin(this.app);
+      openHotkeysForJian(this.app);
     }).open();
   }
 

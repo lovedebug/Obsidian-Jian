@@ -8,7 +8,7 @@ import {
   resolveDefaultTargetFile,
 } from '../services/capture-service';
 import { t } from '../services/i18n';
-import { MARGIN_ICON_ID } from './icons';
+import { JIAN_ICON_ID } from './icons';
 import { promptForTargetNote } from './note-suggester';
 
 export interface PopoverAnchorPoint {
@@ -222,7 +222,7 @@ export class HighlightPopoverController {
 
     const popover = doc.body.createDiv({
       cls: 'margin-highlight-popover',
-      attr: { role: 'menu', 'aria-label': 'Margin capture' },
+      attr: { role: 'menu', 'aria-label': 'Jian capture' },
     });
     this.popoverEl = popover;
 
@@ -232,7 +232,7 @@ export class HighlightPopoverController {
       attr: { type: 'button', role: 'menuitem' },
     });
     const dailyIcon = dailyBtn.createSpan({ cls: 'margin-popover-icon margin-popover-icon-accent' });
-    setIcon(dailyIcon, MARGIN_ICON_ID);
+    setIcon(dailyIcon, JIAN_ICON_ID);
     dailyBtn.createSpan({ cls: 'margin-popover-label', text: t('menu.captureDaily') });
     this.wireButton(dailyBtn, async () => {
       await executeCapture(this.app, this.getSettings(), view, {

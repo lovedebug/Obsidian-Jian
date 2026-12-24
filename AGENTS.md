@@ -1,6 +1,6 @@
-# AGENTS.md — Margin (笺) Engineering Contract
+# AGENTS.md — Jian (笺) Engineering Contract
 
-This repository implements **Margin (笺)**, a local-first Obsidian knowledge capture plugin using a **Rust Core + Inlined WebAssembly + TypeScript Obsidian Host** architecture.
+This repository implements **Jian (笺)**, a local-first Obsidian knowledge capture plugin using a **Rust Core + Inlined WebAssembly + TypeScript Obsidian Host** architecture.
 
 ## Read First
 
@@ -14,7 +14,7 @@ Before proposing or implementing non-trivial changes, consult:
 ## Commands
 
 ```bash
-npm run build        # Compile margin-wasm, bundle inline WASM into main.js, sync root manifests
+npm run build        # Compile jian-wasm, bundle inline WASM into main.js, sync root manifests
 npm run typecheck    # Strict TypeScript check (apps/obsidian-plugin)
 npm run lint         # ESLint + official eslint-plugin-obsidianmd rules
 npm test             # Rust cargo test --workspace + Vitest unit & real-WASM integration tests
@@ -22,7 +22,7 @@ npm test             # Rust cargo test --workspace + Vitest unit & real-WASM int
 
 ## Non-Negotiable Rules
 
-- **Strict layer separation**: `crates/margin-core` must NEVER depend on Obsidian APIs, DOM, or browser globals. All Markdown parsing, highlighting, anchoring, templating, deduplication, and sync logic lives in Rust so it stays reusable for `margin-wasm` and future `margin-cli`.
+- **Strict layer separation**: `crates/jian-core` must NEVER depend on Obsidian APIs, DOM, or browser globals. All Markdown parsing, highlighting, anchoring, templating, deduplication, and sync logic lives in Rust so it stays reusable for `jian-wasm` and future `jian-cli`.
 - **Single-file inlined WASM (`isDesktopOnly: false`)**: `main.js` must inline the `.wasm` binary via esbuild (`loader: { '.wasm': 'binary' }`), contain zero Node.js built-in imports, and require only `obsidian`.
 - **Obsidian Community Plugin compliance**:
   - Never hardcode default hotkeys on commands.

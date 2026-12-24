@@ -2,7 +2,7 @@ import { App, Notice, Plugin, PluginSettingTab, Setting, moment, setIcon } from 
 
 import { t } from '../services/i18n';
 import { renderTemplatePreviewWasm } from '../services/wasm-bridge';
-import { MARGIN_ICON_ID } from '../ui/icons';
+import { JIAN_ICON_ID } from '../ui/icons';
 import { promptForTargetNote } from '../ui/note-suggester';
 import { AnchorMode, DEFAULT_EXCERPT_TEMPLATE, DEFAULT_SETTINGS, MarginSettings } from './types';
 
@@ -23,14 +23,14 @@ interface ObsidianSettingsManager {
   };
 }
 
-export function openHotkeysForMargin(app: App): void {
+export function openHotkeysForJian(app: App): void {
   const settingManager = (app as unknown as { setting?: ObsidianSettingsManager }).setting;
   if (settingManager?.open && settingManager.openTabById) {
     settingManager.open();
     settingManager.openTabById('hotkeys');
     const search = settingManager.activeTab?.searchComponent;
     if (search?.setValue) {
-      search.setValue('Margin');
+      search.setValue('Jian');
       search.onChanged?.();
     }
     return;
@@ -55,7 +55,7 @@ export class MarginSettingTab extends PluginSettingTab {
     const banner = containerEl.createDiv({ cls: 'margin-settings-banner' });
     const bannerLeft = banner.createDiv({ cls: 'margin-settings-banner-left' });
     const iconBadge = bannerLeft.createDiv({ cls: 'margin-settings-banner-icon' });
-    setIcon(iconBadge, MARGIN_ICON_ID);
+    setIcon(iconBadge, JIAN_ICON_ID);
 
     const titleGroup = bannerLeft.createDiv({ cls: 'margin-settings-banner-text' });
     titleGroup.createDiv({
@@ -90,7 +90,7 @@ export class MarginSettingTab extends PluginSettingTab {
         btn
           .setButtonText(t('settings.hotkey.button'))
           .setCta()
-          .onClick(() => openHotkeysForMargin(this.app));
+          .onClick(() => openHotkeysForJian(this.app));
       });
 
     new Setting(containerEl)
@@ -180,7 +180,7 @@ export class MarginSettingTab extends PluginSettingTab {
         s.linkAlias.trim() ||
         (s.anchorMode === 'block-id' ? t('link.source') : t('link.locate'));
       const fileLink = '[[Clippings/AI Agent Architecture|AI Agent Architecture]]';
-      const excerptLink = `[${alias}](<obsidian://margin?file=Clippings%2FAI%20Agent%20Architecture.md&quote=...>)`;
+      const excerptLink = `[${alias}](<obsidian://jian?file=Clippings%2FAI%20Agent%20Architecture.md&quote=...>)`;
       const sourceLink =
         s.anchorMode === 'block-id'
           ? `[[Clippings/AI Agent Architecture#^a83f21|${alias}]]`

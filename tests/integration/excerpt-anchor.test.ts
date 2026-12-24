@@ -102,10 +102,10 @@ describe('Reading View TextQuoteSelector anchor engine', () => {
 
     const ok = highlightTextQuoteInDom(el, el, quote);
     expect(ok).toBe(true);
-    expect(highlights.has('margin-excerpt-target')).toBe(true);
+    expect(highlights.has('jian-excerpt-target')).toBe(true);
     expect(el.scrollTo).toHaveBeenCalledOnce();
 
     clearReadingViewHighlight(document);
-    expect(highlights.has('margin-excerpt-target')).toBe(false);
+    expect(highlights.has('jian-excerpt-target')).toBe(false);
   });
 });

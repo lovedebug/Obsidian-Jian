@@ -5,7 +5,7 @@ import { createNoteAtPath, prepareDailyNote } from './daily-note-service';
 import { captureTextQuoteFromDom } from './excerpt-anchor';
 import { t } from './i18n';
 import {
-  MarginWasmError,
+  JianWasmError,
   TextEdit,
   locateQuoteInMarkdownWasm,
   planCaptureWasm,
@@ -86,7 +86,7 @@ function resolveLinkAlias(settings: MarginSettings): string {
   return settings.anchorMode === 'block-id' ? t('link.source') : t('link.locate');
 }
 
-function showWasmErrorNotice(error: MarginWasmError): void {
+function showWasmErrorNotice(error: JianWasmError): void {
   switch (error.code) {
     case 'empty_selection':
       new Notice(t('notice.emptySelection'));
@@ -291,7 +291,7 @@ export async function executeCapture(
       time_str: now.format('HH:mm'),
     });
   } catch (error) {
-    if (error instanceof MarginWasmError) {
+    if (error instanceof JianWasmError) {
       showWasmErrorNotice(error);
     } else {
       new Notice(
@@ -413,7 +413,7 @@ export async function executeHighlightOnly(
       utf16Range: computePostEditUtf16Range(originalRange, plan.edits),
     };
   } catch (error) {
-    if (error instanceof MarginWasmError) {
+    if (error instanceof JianWasmError) {
       showWasmErrorNotice(error);
     } else {
       new Notice(

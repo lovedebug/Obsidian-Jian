@@ -1,11 +1,11 @@
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
-use margin_core::anchor::{locate_quote_in_markdown, TextQuoteSelector};
-use margin_core::highlight::{plan_highlight_edits, AnchorMode};
-use margin_core::sync::extract_highlights;
-use margin_core::template::{render_excerpt_template, TemplateContext};
-use margin_core::{plan_capture, CaptureRequest};
+use jian_core::anchor::{locate_quote_in_markdown, TextQuoteSelector};
+use jian_core::highlight::{plan_highlight_edits, AnchorMode};
+use jian_core::sync::extract_highlights;
+use jian_core::template::{render_excerpt_template, TemplateContext};
+use jian_core::{plan_capture, CaptureRequest, JianError};
 
 #[derive(Serialize)]
 struct WasmResponse<T: Serialize> {
@@ -51,20 +51,18 @@ fn err_json(code: impl Into<String>, message: impl Into<String>) -> String {
     })
 }
 
-fn margin_error_to_json(err: margin_core::MarginError) -> String {
+fn jian_error_to_json(err: JianError) -> String {
     match err {
-        margin_core::MarginError::EmptySelection => {
-            err_json("empty_selection", "Please select text to capture.")
-        }
-        margin_core::MarginError::InsideFrontmatter => err_json(
+        JianError::EmptySelection => err_json("empty_selection", "Please select text to capture."),
+        JianError::InsideFrontmatter => err_json(
             "inside_frontmatter",
             "Cannot highlight or capture inside YAML frontmatter.",
         ),
-        margin_core::MarginError::InsideCodeBlock => err_json(
+        JianError::InsideCodeBlock => err_json(
             "inside_code_block",
             "Cannot highlight inside a fenced code block.",
         ),
-        margin_core::MarginError::InvalidRange(msg) => err_json("invalid_range", msg),
+        JianError::InvalidRange(msg) => err_json("invalid_range", msg),
     }
 }
 
@@ -99,7 +97,7 @@ pub fn plan_capture_json(request_json: &str) -> String {
     };
     match plan_capture(&req) {
         Ok(plan) => ok_json(plan),
-        Err(err) => margin_error_to_json(err),
+        Err(err) => jian_error_to_json(err),
     }
 }
 
@@ -118,7 +116,7 @@ pub fn plan_highlight_only_json(request_json: &str) -> String {
         req.anchor_mode,
     ) {
         Ok(plan) => ok_json(plan),
-        Err(err) => margin_error_to_json(err),
+        Err(err) => jian_error_to_json(err),
     }
 }
 

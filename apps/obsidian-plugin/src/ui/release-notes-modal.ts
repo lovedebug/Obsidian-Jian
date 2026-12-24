@@ -2,11 +2,11 @@ import { App, Modal, setIcon } from 'obsidian';
 
 import { RELEASE_NOTES, ReleaseNoteEntry } from '../data/release-notes';
 import { detectLocale, t } from '../services/i18n';
-import { MARGIN_ICON_ID } from './icons';
+import { JIAN_ICON_ID } from './icons';
 
-const RELEASES_URL = 'https://github.com/lovedebug/Obsidian-Margin/releases';
+const RELEASES_URL = 'https://github.com/lovedebug/obsidian-jian/releases';
 
-/** Displays curated bilingual release notes when Margin updates (or when opened manually). */
+/** Displays curated bilingual release notes when Jian updates (or when opened manually). */
 export class ReleaseNotesModal extends Modal {
   constructor(
     app: App,
@@ -25,7 +25,7 @@ export class ReleaseNotesModal extends Modal {
 
     const header = contentEl.createDiv({ cls: 'margin-release-header' });
     const iconWrap = header.createDiv({ cls: 'margin-release-icon' });
-    setIcon(iconWrap, MARGIN_ICON_ID);
+    setIcon(iconWrap, JIAN_ICON_ID);
 
     const titleWrap = header.createDiv({ cls: 'margin-release-title-wrap' });
     titleWrap.createEl('h2', {

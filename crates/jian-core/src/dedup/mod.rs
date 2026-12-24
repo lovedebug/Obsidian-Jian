@@ -92,9 +92,9 @@ mod tests {
 
     #[test]
     fn normalizes_and_detects_duplicates_across_multiline_and_timestamps() {
-        let section = "- First paragraph.\n\n  Second paragraph.\n\n  Source: [[Clippings/A|A]] · [定位原文](<obsidian://margin?file=A>) 10:15\n";
+        let section = "- First paragraph.\n\n  Second paragraph.\n\n  Source: [[Clippings/A|A]] · [定位原文](<obsidian://jian?file=A>) 10:15\n";
         let raw = "First paragraph.\n\nSecond paragraph.";
-        let rendered_later = "- First paragraph.\n\n  Second paragraph.\n\n  Source: [[Clippings/A|A]] · [定位原文](<obsidian://margin?file=A>) 10:30";
+        let rendered_later = "- First paragraph.\n\n  Second paragraph.\n\n  Source: [[Clippings/A|A]] · [定位原文](<obsidian://jian?file=A>) 10:30";
         assert!(is_duplicate_in_article_section(section, rendered_later, raw));
 
         let different = "Completely different quote.";

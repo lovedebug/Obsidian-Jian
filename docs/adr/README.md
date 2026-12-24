@@ -1,6 +1,6 @@
 # Architecture Decision Records (ADRs)
 
-This directory records significant architectural, data-format, and UX decisions for **Margin (笺)**.
+This directory records significant architectural, data-format, and UX decisions for **Jian (笺)**.
 
 ## How We Use ADRs
 
@@ -22,3 +22,4 @@ This directory records significant architectural, data-format, and UX decisions 
 | [0003](0003-cross-paragraph-atomic-capture.md) | Cross-Paragraph Highlighting, Same-Note Dedup, and Atomic Rollback | Accepted | 2026-12-24 |
 | [0004](0004-obsidian-standards-and-ux.md) | Obsidian Compliance, Dual-View Triggers, Streamlined Settings, and Update Modal | Accepted | 2026-12-24 |
 | [0005](0005-highlight-triggered-popover-and-default-note.md) | Highlight-Triggered Capture Popover and Default Target Note | Accepted | 2026-12-24 |
+| [0006](0006-rename-brand-to-jian.md) | Rename Brand and Plugin ID from Margin to Jian | Accepted | 2026-12-24 |

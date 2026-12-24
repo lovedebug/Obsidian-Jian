@@ -18,7 +18,7 @@ use crate::template::{render_excerpt_template, TemplateContext};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "code", content = "message", rename_all = "snake_case")]
-pub enum MarginError {
+pub enum JianError {
     EmptySelection,
     InsideFrontmatter,
     InsideCodeBlock,
@@ -62,7 +62,7 @@ pub struct CapturePlan {
 /// Pure end-to-end capture planner: validates selection, computes cross-paragraph highlights,
 /// builds W3C TextQuoteSelector (or optional Block ID), renders the custom excerpt template,
 /// and merges idempotently into the target note without touching any I/O.
-pub fn plan_capture(req: &CaptureRequest) -> Result<CapturePlan, MarginError> {
+pub fn plan_capture(req: &CaptureRequest) -> Result<CapturePlan, JianError> {
     let hl = plan_highlight_edits(
         &req.source_markdown,
         &req.source_path,
@@ -86,7 +86,7 @@ pub fn plan_capture(req: &CaptureRequest) -> Result<CapturePlan, MarginError> {
     };
 
     let file_link = format!("[[{path_without_ext}|{}]]", req.source_title);
-    let excerpt_uri = build_margin_protocol_uri(
+    let excerpt_uri = build_jian_protocol_uri(
         &req.vault_name,
         &req.source_path,
         quote_selector.as_ref(),
@@ -161,9 +161,9 @@ pub fn strip_md_extension(path: &str) -> &str {
         .unwrap_or(path)
 }
 
-/// Builds a strictly percent-encoded `obsidian://margin?...` URI carrying the vault,
+/// Builds a strictly percent-encoded `obsidian://jian?...` URI carrying the vault,
 /// source file path, optional nearest heading, and W3C TextQuoteSelector payload.
-pub fn build_margin_protocol_uri(
+pub fn build_jian_protocol_uri(
     vault_name: &str,
     source_path: &str,
     quote: Option<&TextQuoteSelector>,
@@ -185,7 +185,7 @@ pub fn build_margin_protocol_uri(
             params.push(format!("quote={}", percent_encode(&json)));
         }
     }
-    format!("obsidian://margin?{}", params.join("&"))
+    format!("obsidian://jian?{}", params.join("&"))
 }
 
 fn percent_encode(input: &str) -> String {
@@ -249,7 +249,7 @@ mod tests {
         assert!(plan.updated_target_markdown.contains("### AI Agent Architecture"));
         assert!(plan
             .updated_target_markdown
-            .contains("[[Clippings/AI Agent Architecture|AI Agent Architecture]] · [定位原文](<obsidian://margin?"));
+            .contains("[[Clippings/AI Agent Architecture|AI Agent Architecture]] · [定位原文](<obsidian://jian?"));
 
         // Running again on the updated notes is strictly idempotent
         let mut req2 = req;

@@ -9,7 +9,7 @@ import {
 } from '../services/capture-service';
 import { t } from '../services/i18n';
 import { HighlightPopoverController } from '../ui/highlight-popover';
-import { MARGIN_ICON_ID } from '../ui/icons';
+import { JIAN_ICON_ID } from '../ui/icons';
 import { promptForTargetNote } from '../ui/note-suggester';
 
 function populateCaptureMenu(
@@ -28,7 +28,7 @@ function populateCaptureMenu(
   menu.addItem((item) => {
     item
       .setTitle(t('menu.captureDaily'))
-      .setIcon(MARGIN_ICON_ID)
+      .setIcon(JIAN_ICON_ID)
       .onClick(() => {
         void executeCapture(app, getSettings(), view, { explicitDomRange });
       });
@@ -111,7 +111,7 @@ export function registerCaptureCommandsAndMenus(
   plugin.addCommand({
     id: 'capture-to-daily-note',
     name: t('command.captureDaily'),
-    icon: MARGIN_ICON_ID,
+    icon: JIAN_ICON_ID,
     checkCallback: (checking) => {
       const view = app.workspace.getActiveViewOfType(MarkdownView);
       if (!view || !view.file) return false;
@@ -154,7 +154,7 @@ export function registerCaptureCommandsAndMenus(
   plugin.addCommand({
     id: 'show-release-notes',
     name: t('command.showReleaseNotes'),
-    icon: MARGIN_ICON_ID,
+    icon: JIAN_ICON_ID,
     callback: () => {
       openReleaseNotes();
     },

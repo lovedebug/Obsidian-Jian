@@ -1,13 +1,13 @@
 {
-  "name": "obsidian-margin-workspace",
+  "name": "obsidian-jian-workspace",
   "version": "0.1.0",
   "private": true,
-  "description": "Margin (笺) - Local-first knowledge capture plugin for Obsidian",
+  "description": "Jian (笺) - Local-first knowledge capture plugin for Obsidian",
   "workspaces": [
     "apps/obsidian-plugin"
   ],
   "scripts": {
-    "build:wasm": "wasm-pack build bindings/margin-wasm --target web --release --out-dir ../../apps/obsidian-plugin/src/wasm-pkg",
+    "build:wasm": "wasm-pack build bindings/jian-wasm --target web --release --out-dir ../../apps/obsidian-plugin/src/wasm-pkg",
     "build:plugin": "npm --workspace=apps/obsidian-plugin run build",
     "build": "npm run build:wasm && npm run build:plugin && node scripts/sync-manifests.mjs",
     "dev": "npm --workspace=apps/obsidian-plugin run dev",

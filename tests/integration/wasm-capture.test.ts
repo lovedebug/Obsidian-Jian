@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   extractHighlightsWasm,
   locateQuoteInMarkdownWasm,
-  MarginWasmError,
+  JianWasmError,
   planCaptureWasm,
   planHighlightOnlyWasm,
   renderTemplatePreviewWasm,
@@ -48,13 +48,13 @@ describe('margin-wasm integration', () => {
     );
     expect(plan.updated_source_markdown).not.toContain('^');
 
-    // Target note preserves ## Tasks below ## Reading Highlights and renders native link + obsidian://margin URI
+    // Target note preserves ## Tasks below ## Reading Highlights and renders native link + obsidian://jian URI
     expect(plan.updated_target_markdown).toContain('### AI Agent Architecture');
     expect(plan.updated_target_markdown).toContain(
       '- 先发新模型，展示几个惊为天人的 Demo，再透露自己还有更强的内部模型，最后表示暂时不能让大伙用。\n\n  尤其当我们还忙着消化新模型，两家公司相关的安全报告又刷屏了。',
     );
     expect(plan.updated_target_markdown).toContain(
-      '[[Clippings/AI Agent Architecture|AI Agent Architecture]] · [定位原文](<obsidian://margin?',
+      '[[Clippings/AI Agent Architecture|AI Agent Architecture]] · [定位原文](<obsidian://jian?',
     );
     expect(plan.updated_target_markdown.trimEnd().endsWith('- [ ] Review daily highlights')).toBe(
       true,
@@ -148,7 +148,7 @@ describe('margin-wasm integration', () => {
       content: 'Para one.\n\nPara two.',
       source_link: '[[A|A]]',
       file_link: '[[A|A]]',
-      excerpt_link: '[Locate](<obsidian://margin?file=A.md>)',
+      excerpt_link: '[Locate](<obsidian://jian?file=A.md>)',
       title: 'A',
       section: 'Intro',
       block_id: '',
@@ -164,7 +164,7 @@ describe('margin-wasm integration', () => {
         selection_start_utf16: 5,
         selection_end_utf16: 12,
       }),
-    ).rejects.toMatchObject<Partial<MarginWasmError>>({
+    ).rejects.toMatchObject<Partial<JianWasmError>>({
       code: 'inside_frontmatter',
     });
   });

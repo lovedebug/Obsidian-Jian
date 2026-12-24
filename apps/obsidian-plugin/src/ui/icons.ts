@@ -1,13 +1,13 @@
 import { addIcon } from 'obsidian';
 
-export const MARGIN_ICON_ID = 'margin-jian';
+export const JIAN_ICON_ID = 'jian-seal';
 
 /**
- * Monochrome currentColor SVG inspired by the Margin (笺) vermilion seal emblem:
+ * Monochrome currentColor SVG inspired by the Jian (笺) vermilion seal emblem:
  * rounded seal border, vertical left margin rule, and geometric strokes of 笺.
  * Designed for Obsidian's 100x100 icon coordinate space so it adapts to all themes.
  */
-const MARGIN_SEAL_SVG = `
+const JIAN_SEAL_SVG = `
 <rect x="8" y="8" width="84" height="84" rx="12" fill="none" stroke="currentColor" stroke-width="6.5"/>
 <line x1="25" y1="10" x2="25" y2="90" stroke="currentColor" stroke-width="5.5"/>
 <path d="M43 21 L35 35 M40 28 H54 M44 28 L49 36" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -17,6 +17,6 @@ const MARGIN_SEAL_SVG = `
 <line x1="65" y1="38" x2="72" y2="43" stroke="currentColor" stroke-width="5.2" stroke-linecap="round"/>
 `.trim();
 
-export function registerMarginIcons(): void {
-  addIcon(MARGIN_ICON_ID, MARGIN_SEAL_SVG);
+export function registerJianIcons(): void {
+  addIcon(JIAN_ICON_ID, JIAN_SEAL_SVG);
 }

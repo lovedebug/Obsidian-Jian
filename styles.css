@@ -138,7 +138,7 @@
 }
 
 /* 2. Reading View CSS Custom Highlight Jump Target */
-::highlight(margin-excerpt-target) {
+::highlight(jian-excerpt-target) {
   background-color: var(--text-highlight-bg, rgba(245, 183, 49, 0.38));
   color: inherit;
 }

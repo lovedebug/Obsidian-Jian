@@ -18,7 +18,7 @@ interface IndexedProse {
 }
 
 const CONTEXT_CHARS = 32;
-const HIGHLIGHT_NAME = 'margin-excerpt-target';
+const HIGHLIGHT_NAME = 'jian-excerpt-target';
 
 const SKIP_SELECTOR =
   'script, style, noscript, .frontmatter-container, .metadata-container, .collapse-indicator, .copy-code-button, .edit-block-button, [hidden], [aria-hidden="true"]';

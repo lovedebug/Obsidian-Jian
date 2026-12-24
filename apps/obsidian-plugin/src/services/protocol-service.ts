@@ -23,10 +23,10 @@ function waitTick(ms: number): Promise<void> {
 }
 
 /**
- * Handles `obsidian://margin?vault=...&file=...&section=...&quote=...` URIs registered via
- * `Plugin.registerObsidianProtocolHandler('margin', ...)`.
+ * Handles `obsidian://jian?vault=...&file=...&section=...&quote=...` URIs registered via
+ * `Plugin.registerObsidianProtocolHandler('jian', ...)`.
  */
-export async function handleMarginProtocolUri(
+export async function handleJianProtocolUri(
   app: App,
   params: ObsidianProtocolData,
 ): Promise<void> {

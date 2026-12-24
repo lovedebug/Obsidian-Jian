@@ -8,7 +8,7 @@ use crate::markdown::{
     frontmatter_end_offset, is_offset_in_ranges, is_range_fully_in_ranges,
     line_structural_prefix_len, utf16_to_utf8_offset, utf8_to_utf16_offset, ByteRange,
 };
-use crate::MarginError;
+use crate::JianError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
@@ -46,7 +46,7 @@ pub fn plan_highlight_edits(
     start_utf16: usize,
     end_utf16: usize,
     anchor_mode: AnchorMode,
-) -> Result<HighlightPlan, MarginError> {
+) -> Result<HighlightPlan, JianError> {
     let (sel_start_u16, sel_end_u16) = if start_utf16 <= end_utf16 {
         (start_utf16, end_utf16)
     } else {
@@ -54,9 +54,9 @@ pub fn plan_highlight_edits(
     };
 
     let raw_start = utf16_to_utf8_offset(markdown, sel_start_u16)
-        .ok_or_else(|| MarginError::InvalidRange("Selection start is out of bounds".into()))?;
+        .ok_or_else(|| JianError::InvalidRange("Selection start is out of bounds".into()))?;
     let raw_end = utf16_to_utf8_offset(markdown, sel_end_u16)
-        .ok_or_else(|| MarginError::InvalidRange("Selection end is out of bounds".into()))?;
+        .ok_or_else(|| JianError::InvalidRange("Selection end is out of bounds".into()))?;
 
     let fm_end = frontmatter_end_offset(markdown);
     let fences = fenced_code_ranges(markdown);
@@ -66,22 +66,22 @@ pub fn plan_highlight_edits(
         if let Some(enclosing) = find_enclosing_highlight(markdown, raw_start) {
             (enclosing.start, enclosing.end)
         } else {
-            return Err(MarginError::EmptySelection);
+            return Err(JianError::EmptySelection);
         }
     } else {
         (raw_start, raw_end)
     };
 
     if sel_start < fm_end {
-        return Err(MarginError::InsideFrontmatter);
+        return Err(JianError::InsideFrontmatter);
     }
     if is_range_fully_in_ranges(sel_start, sel_end, &fences) {
-        return Err(MarginError::InsideCodeBlock);
+        return Err(JianError::InsideCodeBlock);
     }
 
     let selected_slice = &markdown[sel_start..sel_end];
     if selected_slice.trim().is_empty() {
-        return Err(MarginError::EmptySelection);
+        return Err(JianError::EmptySelection);
     }
 
     // Walk every line intersecting [sel_start, sel_end), grouping contiguous soft-wrapped
@@ -91,7 +91,7 @@ pub fn plan_highlight_edits(
     let segments = build_highlight_segments(markdown, &line_infos);
 
     if segments.is_empty() {
-        return Err(MarginError::EmptySelection);
+        return Err(JianError::EmptySelection);
     }
 
     // Build byte-level replacements for each highlight segment (merging overlapping `==...==`).
@@ -117,7 +117,7 @@ pub fn plan_highlight_edits(
 
     let extracted_text = extracted_paragraphs.join("\n\n");
     if extracted_text.trim().is_empty() {
-        return Err(MarginError::EmptySelection);
+        return Err(JianError::EmptySelection);
     }
 
     // Optional Block ID mode: attach or reuse a block ID on the first touched block's end line.
@@ -578,13 +578,13 @@ mod tests {
         let md = "---\ntitle: Test\n---\n\n```js\nconst x = 1;\n```\n";
         assert!(matches!(
             plan_highlight_edits(md, "A.md", 4, 12, AnchorMode::TextQuote),
-            Err(MarginError::InsideFrontmatter)
+            Err(JianError::InsideFrontmatter)
         ));
         let code_start = utf8_to_utf16_offset(md, md.find("const").unwrap());
         let code_end = utf8_to_utf16_offset(md, md.find("1;").unwrap() + 2);
         assert!(matches!(
             plan_highlight_edits(md, "A.md", code_start, code_end, AnchorMode::TextQuote),
-            Err(MarginError::InsideCodeBlock)
+            Err(JianError::InsideCodeBlock)
         ));
     }
 }

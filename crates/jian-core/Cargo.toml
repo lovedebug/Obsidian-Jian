@@ -1,10 +1,10 @@
 [package]
-name = "margin-core"
+name = "jian-core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Core Markdown highlight, anchor, template, and deduplication engine for Margin."
+description = "Core Markdown highlight, anchor, template, and deduplication engine for Jian (笺)."
 
 [dependencies]
 serde.workspace = true

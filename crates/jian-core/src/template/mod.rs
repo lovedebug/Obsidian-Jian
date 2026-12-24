@@ -180,9 +180,9 @@ mod tests {
     fn sample_ctx() -> TemplateContext {
         TemplateContext {
             content: "First paragraph.\n\nSecond paragraph.".into(),
-            source_link: "[[Clippings/AI|AI]] · [Locate](<obsidian://margin?file=AI>)".into(),
+            source_link: "[[Clippings/AI|AI]] · [Locate](<obsidian://jian?file=AI>)".into(),
             file_link: "[[Clippings/AI|AI]]".into(),
-            excerpt_link: "[Locate](<obsidian://margin?file=AI>)".into(),
+            excerpt_link: "[Locate](<obsidian://jian?file=AI>)".into(),
             title: "AI".into(),
             section: "Overview".into(),
             block_id: String::new(),
@@ -196,7 +196,7 @@ mod tests {
         let rendered = render_excerpt_template(DEFAULT_EXCERPT_TEMPLATE, &sample_ctx());
         assert_eq!(
             rendered,
-            "- First paragraph.\n\n  Second paragraph.\n\n  Source: [[Clippings/AI|AI]] · [Locate](<obsidian://margin?file=AI>)"
+            "- First paragraph.\n\n  Second paragraph.\n\n  Source: [[Clippings/AI|AI]] · [Locate](<obsidian://jian?file=AI>)"
         );
     }
 
@@ -208,7 +208,7 @@ mod tests {
         );
         assert_eq!(
             rendered,
-            "> First paragraph.\n>\n> Second paragraph.\n>\n> — AI (Overview) · [Locate](<obsidian://margin?file=AI>) (2026-12-24 08:30)"
+            "> First paragraph.\n>\n> Second paragraph.\n>\n> — AI (Overview) · [Locate](<obsidian://jian?file=AI>) (2026-12-24 08:30)"
         );
     }
 }
