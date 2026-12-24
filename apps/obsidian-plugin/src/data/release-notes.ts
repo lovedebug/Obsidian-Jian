@@ -12,6 +12,20 @@ export interface ReleaseNoteEntry {
  */
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '0.1.5',
+    date: '2026-12-24',
+    highlights: {
+      en: [
+        'Added (笺) to the plugin listing description for easier bilingual discovery in Obsidian Community Plugins.',
+        'Added a brief introduction to the cultural meaning of Jian (笺) in the README.',
+      ],
+      zh: [
+        '在插件商店简介末尾加入「(笺)」，方便中文用户在 Obsidian 插件市场直接搜索发现。',
+        '在中英文 README 中补充了「笺」名称由来的简介。',
+      ],
+    },
+  },
+  {
     version: '0.1.4',
     date: '2026-12-24',
     highlights: {

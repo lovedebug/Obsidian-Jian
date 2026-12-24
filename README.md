@@ -15,6 +15,8 @@
 
 ---
 
+> **Why "Jian (笺)"?** In Chinese, *Jiān* (笺) refers to fine note paper and classical marginalia (*笺注*)—notes written alongside a source text to capture insights while keeping the original context intact.
+
 ## What It Does
 
 When you read articles, clippings, or books in Obsidian, **Jian** lets you turn any selected text into a highlight and collect it in one place:

@@ -2,6 +2,12 @@
 
 All notable changes to **Jian (笺)** will be documented in this file.
 
+## [0.1.5] - 2026-12-24
+
+### Changed
+- Updated plugin description in `manifest.json` to include `(笺)` for Chinese discoverability in Obsidian Community Plugins.
+- Added an introduction to the meaning of **Jian (笺)** in `README.md` and `README.zh-CN.md`.
+
 ## [0.1.4] - 2026-12-24
 
 ### Changed
