@@ -45,6 +45,10 @@ export function moment(input?: string) {
 }
 moment.locale = () => 'en';
 
+export function getLanguage(): string {
+  return 'en';
+}
+
 export function setIcon(el: HTMLElement, iconId: string): void {
   el.dataset.icon = iconId;
 }

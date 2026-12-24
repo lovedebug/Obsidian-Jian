@@ -1,4 +1,4 @@
-import { App, Editor, MarkdownView, setIcon } from 'obsidian';
+import { App, Editor, MarkdownView, Notice, setIcon } from 'obsidian';
 
 import type { MarginSettings } from '../settings/types';
 import {
@@ -31,11 +31,11 @@ interface EditorWithCm {
 }
 
 /**
- * Compact 2-row capture popover (ADR 0005).
+ * Compact Obsidian-native capture popover (ADR 0005).
  * Triggered ONLY when:
  *   1. Right-clicking an existing highlight (`<mark>` in Reading View, `.cm-highlight` in Editing/Live Preview).
  *   2. Immediately after running the `Highlight selection` command.
- * Never triggers on arbitrary text selection or ordinary left-click editing.
+ * Uses semantic `<div role="menuitem">` rows so Obsidian's default `<button>` form chrome never leaks in.
  */
 export class HighlightPopoverController {
   private popoverEl: HTMLElement | null = null;
@@ -43,6 +43,7 @@ export class HighlightPopoverController {
   constructor(
     private readonly app: App,
     private readonly getSettings: () => MarginSettings,
+    private readonly onSetDefaultTargetNote: (path: string) => Promise<void>,
   ) {}
 
   attach(doc: Document): () => void {
@@ -60,7 +61,6 @@ export class HighlightPopoverController {
     const onScroll = () => this.hide();
     const onResize = () => this.hide();
 
-    // Capture phase so right-clicking a highlight cleanly opens Margin's 2-row popover.
     doc.addEventListener('contextmenu', onContextMenu, true);
     doc.addEventListener('pointerdown', onPointerDown, true);
     doc.addEventListener('keydown', onKeyDown, true);
@@ -82,7 +82,7 @@ export class HighlightPopoverController {
     this.popoverEl = null;
   }
 
-  /** Programmatically opens the 2-row popover right after running `Highlight selection`. */
+  /** Programmatically opens the popover right after running `Highlight selection`. */
   showForHighlight(
     doc: Document,
     view: MarkdownView,
@@ -94,7 +94,11 @@ export class HighlightPopoverController {
   }
 
   /** Best-effort screen anchor near the current editor selection or DOM selection. */
-  resolveSelectionAnchor(doc: Document, view: MarkdownView, fallbackUtf16Pos?: number): PopoverAnchorPoint {
+  resolveSelectionAnchor(
+    doc: Document,
+    view: MarkdownView,
+    fallbackUtf16Pos?: number,
+  ): PopoverAnchorPoint {
     const domSel = doc.getSelection();
     if (domSel && domSel.rangeCount > 0) {
       const rect = domSel.getRangeAt(0).getBoundingClientRect();
@@ -148,7 +152,6 @@ export class HighlightPopoverController {
       return;
     }
 
-    // Editing / Live Preview mode: only intercept when right-clicking directly on a highlighted token.
     const editorRoot = view.containerEl.querySelector<HTMLElement>('.cm-content');
     const hlEl = targetEl.closest('.cm-highlight');
     if (!editorRoot || !hlEl || !editorRoot.contains(hlEl)) return;
@@ -196,7 +199,6 @@ export class HighlightPopoverController {
       }
     }
 
-    // Use pointer offset inside the highlighted span; Rust core expands collapsed offsets inside `==...==`.
     const cm = (editor as unknown as EditorWithCm).cm;
     const posAtPointer = cm?.posAtCoords?.({ x: event.clientX, y: event.clientY });
     if (typeof posAtPointer === 'number' && posAtPointer >= 0) {
@@ -221,43 +223,49 @@ export class HighlightPopoverController {
       defaultFile && defaultFile.path !== view.file?.path ? defaultFile : null;
 
     const popover = doc.body.createDiv({
-      cls: 'margin-highlight-popover',
-      attr: { role: 'menu', 'aria-label': 'Jian capture' },
+      cls: 'jian-popover',
+      attr: { role: 'menu', 'aria-label': t('popover.title') },
     });
     this.popoverEl = popover;
 
-    // Row 1: Capture to daily note (clean, no trailing date)
-    const dailyBtn = popover.createEl('button', {
-      cls: 'margin-popover-item margin-popover-primary',
-      attr: { type: 'button', role: 'menuitem' },
+    // Minimalist brand header: [jian-seal icon] Capture / 摘录
+    const header = popover.createDiv({ cls: 'jian-popover-header' });
+    const brandIcon = header.createSpan({ cls: 'jian-popover-brand-icon' });
+    setIcon(brandIcon, JIAN_ICON_ID);
+    header.createSpan({ cls: 'jian-popover-title', text: t('popover.title') });
+
+    // Row 1: Daily note
+    const dailyItem = popover.createDiv({
+      cls: 'jian-popover-item',
+      attr: { role: 'menuitem', tabindex: '0' },
     });
-    const dailyIcon = dailyBtn.createSpan({ cls: 'margin-popover-icon margin-popover-icon-accent' });
-    setIcon(dailyIcon, JIAN_ICON_ID);
-    dailyBtn.createSpan({ cls: 'margin-popover-label', text: t('menu.captureDaily') });
-    this.wireButton(dailyBtn, async () => {
+    const dailyIcon = dailyItem.createSpan({ cls: 'jian-popover-icon' });
+    setIcon(dailyIcon, 'calendar');
+    dailyItem.createSpan({ cls: 'jian-popover-label', text: t('popover.dailyNote') });
+    this.wireMenuItem(dailyItem, async () => {
       await executeCapture(this.app, this.getSettings(), view, {
         explicitUtf16Range: target.explicitUtf16Range,
         explicitDomRange: target.explicitDomRange,
       });
     });
 
-    popover.createDiv({ cls: 'margin-popover-divider' });
+    // Row 2: Default note + [⇄] switch icon, OR Choose note + [📌] set-default icon
+    const splitRow = popover.createDiv({ cls: 'jian-popover-split' });
 
-    // Row 2: Default target note + trailing quick-switch icon, OR single "Capture to note..." button
     if (usableDefault) {
-      const splitRow = popover.createDiv({ cls: 'margin-popover-split' });
-
-      const defaultBtn = splitRow.createEl('button', {
-        cls: 'margin-popover-item margin-popover-split-main',
-        attr: { type: 'button', role: 'menuitem', title: usableDefault.path },
+      const defaultItem = splitRow.createDiv({
+        cls: 'jian-popover-item jian-popover-split-main',
+        attr: { role: 'menuitem', tabindex: '0', title: usableDefault.path },
       });
-      const defaultIcon = defaultBtn.createSpan({ cls: 'margin-popover-icon' });
-      setIcon(defaultIcon, 'file-text');
-      defaultBtn.createSpan({
-        cls: 'margin-popover-label',
-        text: t('menu.captureDefaultNote', { name: usableDefault.basename }),
+      const defaultIcon = defaultItem.createSpan({
+        cls: 'jian-popover-icon jian-popover-icon-accent',
       });
-      this.wireButton(defaultBtn, async () => {
+      setIcon(defaultIcon, 'pin');
+      defaultItem.createSpan({
+        cls: 'jian-popover-label',
+        text: usableDefault.basename,
+      });
+      this.wireMenuItem(defaultItem, async () => {
         await executeCapture(this.app, this.getSettings(), view, {
           targetFile: usableDefault,
           explicitUtf16Range: target.explicitUtf16Range,
@@ -265,19 +273,17 @@ export class HighlightPopoverController {
         });
       });
 
-      splitRow.createDiv({ cls: 'margin-popover-split-sep' });
-
-      const switchBtn = splitRow.createEl('button', {
-        cls: 'margin-popover-split-switch',
+      const switchBtn = splitRow.createDiv({
+        cls: 'jian-popover-action',
         attr: {
-          type: 'button',
           role: 'menuitem',
-          'aria-label': t('menu.chooseOtherNote'),
-          title: t('menu.chooseOtherNote'),
+          tabindex: '0',
+          'aria-label': t('popover.switchNote'),
+          title: t('popover.switchNote'),
         },
       });
       setIcon(switchBtn, 'arrow-left-right');
-      this.wireButton(switchBtn, async () => {
+      this.wireMenuItem(switchBtn, async () => {
         const picked = await promptForTargetNote(this.app, view.file?.path ?? null);
         if (!picked) return;
         await executeCapture(this.app, this.getSettings(), view, {
@@ -287,14 +293,14 @@ export class HighlightPopoverController {
         });
       });
     } else {
-      const pickBtn = popover.createEl('button', {
-        cls: 'margin-popover-item',
-        attr: { type: 'button', role: 'menuitem' },
+      const pickItem = splitRow.createDiv({
+        cls: 'jian-popover-item jian-popover-split-main',
+        attr: { role: 'menuitem', tabindex: '0' },
       });
-      const pickIcon = pickBtn.createSpan({ cls: 'margin-popover-icon' });
+      const pickIcon = pickItem.createSpan({ cls: 'jian-popover-icon' });
       setIcon(pickIcon, 'file-plus');
-      pickBtn.createSpan({ cls: 'margin-popover-label', text: t('menu.captureNote') });
-      this.wireButton(pickBtn, async () => {
+      pickItem.createSpan({ cls: 'jian-popover-label', text: t('popover.chooseNote') });
+      this.wireMenuItem(pickItem, async () => {
         const picked = await promptForTargetNote(this.app, view.file?.path ?? null);
         if (!picked) return;
         await executeCapture(this.app, this.getSettings(), view, {
@@ -303,9 +309,31 @@ export class HighlightPopoverController {
           explicitDomRange: target.explicitDomRange,
         });
       });
+
+      const pinBtn = splitRow.createDiv({
+        cls: 'jian-popover-action',
+        attr: {
+          role: 'menuitem',
+          tabindex: '0',
+          'aria-label': t('popover.pinDefault'),
+          title: t('popover.pinDefault'),
+        },
+      });
+      setIcon(pinBtn, 'pin');
+      this.wireMenuItem(pinBtn, async () => {
+        const picked = await promptForTargetNote(this.app, view.file?.path ?? null);
+        if (!picked) return;
+        await this.onSetDefaultTargetNote(picked.path);
+        new Notice(t('notice.defaultNoteSet', { name: picked.basename }));
+        await executeCapture(this.app, this.getSettings(), view, {
+          targetFile: picked,
+          explicitUtf16Range: target.explicitUtf16Range,
+          explicitDomRange: target.explicitDomRange,
+        });
+      });
     }
 
-    // Position cleanly within viewport bounds
+    // Position cleanly below (or above if near bottom) within viewport bounds
     const viewportW = doc.documentElement.clientWidth;
     const viewportH = doc.documentElement.clientHeight;
     const popW = popover.offsetWidth;
@@ -314,25 +342,32 @@ export class HighlightPopoverController {
     const anchorCenterX = (anchor.left + anchor.right) / 2;
     const x = Math.max(10, Math.min(anchorCenterX - popW / 2, viewportW - popW - 10));
 
-    const belowY = anchor.bottom + 8;
-    const aboveY = anchor.top - popH - 8;
+    const belowY = anchor.bottom + 10;
+    const aboveY = anchor.top - popH - 10;
     const y = belowY + popH <= viewportH - 10 ? belowY : Math.max(10, aboveY);
 
     popover.setCssProps({
-      '--margin-popup-x': `${Math.round(x)}px`,
-      '--margin-popup-y': `${Math.round(y)}px`,
+      '--jian-popup-x': `${Math.round(x)}px`,
+      '--jian-popup-y': `${Math.round(y)}px`,
     });
   }
 
-  private wireButton(btn: HTMLButtonElement, action: () => Promise<void>): void {
-    btn.addEventListener('pointerdown', (ev) => {
+  private wireMenuItem(el: HTMLElement, action: () => Promise<void>): void {
+    el.addEventListener('pointerdown', (ev) => {
       ev.preventDefault();
     });
-    btn.addEventListener('click', (ev) => {
+    el.addEventListener('click', (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
       this.hide();
       void action();
+    });
+    el.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        this.hide();
+        void action();
+      }
     });
   }
 }

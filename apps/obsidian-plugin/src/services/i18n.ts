@@ -1,4 +1,4 @@
-import { moment } from 'obsidian';
+import { getLanguage, moment } from 'obsidian';
 
 export type Locale = 'en' | 'zh';
 
@@ -10,14 +10,20 @@ const EN = {
 
   'menu.captureDaily': 'Capture to daily note',
   'menu.captureDefaultNote': 'Capture to: {name}',
-  'menu.captureNote': 'Capture to note...',
-  'menu.chooseOtherNote': 'Choose another note...',
+  'menu.captureNote': 'Capture to note',
+  'menu.chooseOtherNote': 'Choose another note',
   'menu.highlightOnly': 'Highlight only',
+
+  'popover.title': 'Capture',
+  'popover.dailyNote': 'Daily note',
+  'popover.chooseNote': 'Choose note',
+  'popover.pinDefault': 'Set default note',
+  'popover.switchNote': 'Capture to another note',
 
   'link.locate': 'Locate',
   'link.source': 'Source',
 
-  'modal.pickNotePlaceholder': 'Select a target note...',
+  'modal.pickNotePlaceholder': 'Select a target note',
 
   'release.title': 'What\'s new in Jian v{version}',
   'release.subtitle': 'Capture thoughts. Preserve context.',
@@ -33,6 +39,7 @@ const EN = {
   'notice.insideCodeBlock': 'Cannot highlight inside a code block.',
   'notice.folderNotAllowed': 'Current note is outside the configured source folders.',
   'notice.sameFileBlocked': 'Cannot capture a note into itself.',
+  'notice.defaultNoteSet': 'Default target note set to {name}.',
   'notice.defaultNoteMissing': 'Default target note not found: {path}',
   'notice.dailyNoteMissing': 'Daily note does not exist and auto-create is disabled: {path}',
   'notice.cannotLocateInSource': 'Could not match selection back to Markdown source.',
@@ -101,14 +108,20 @@ const ZH: Record<TranslationKey, string> = {
 
   'menu.captureDaily': '摘录到今日日记',
   'menu.captureDefaultNote': '摘录到：{name}',
-  'menu.captureNote': '摘录到指定笔记...',
-  'menu.chooseOtherNote': '选择其他笔记...',
+  'menu.captureNote': '摘录到指定笔记',
+  'menu.chooseOtherNote': '选择其他笔记',
   'menu.highlightOnly': '仅高亮原文',
+
+  'popover.title': '摘录',
+  'popover.dailyNote': '今日日记',
+  'popover.chooseNote': '指定笔记',
+  'popover.pinDefault': '设为默认笔记',
+  'popover.switchNote': '摘录到其他笔记',
 
   'link.locate': '定位原文',
   'link.source': '原文',
 
-  'modal.pickNotePlaceholder': '选择目标笔记...',
+  'modal.pickNotePlaceholder': '选择目标笔记',
 
   'release.title': '笺（Jian）v{version} 更新记录',
   'release.subtitle': 'Capture thoughts. Preserve context.',
@@ -124,6 +137,7 @@ const ZH: Record<TranslationKey, string> = {
   'notice.insideCodeBlock': '不支持在代码块内高亮或摘录。',
   'notice.folderNotAllowed': '当前笔记不在已配置的允许摘录目录内。',
   'notice.sameFileBlocked': '不能将笔记摘录到它自身。',
+  'notice.defaultNoteSet': '已将默认目标笔记设为 {name}。',
   'notice.defaultNoteMissing': '未找到默认目标笔记：{path}',
   'notice.dailyNoteMissing': '今日日记不存在，且未开启自动创建：{path}',
   'notice.cannotLocateInSource': '无法将阅读视图选区精确匹配回 Markdown 原文。',
@@ -190,6 +204,16 @@ export function setLocaleOverride(locale: Locale | null): void {
 
 export function detectLocale(): Locale {
   if (localeOverride) return localeOverride;
+  try {
+    if (typeof getLanguage === 'function') {
+      const lang = getLanguage();
+      if (lang) {
+        return lang.toLowerCase().startsWith('zh') ? 'zh' : 'en';
+      }
+    }
+  } catch {
+    // Fallback for older Obsidian versions without getLanguage().
+  }
   try {
     const stored = typeof window !== 'undefined' ? window.localStorage?.getItem('language') : null;
     if (stored && stored.toLowerCase().startsWith('zh')) {

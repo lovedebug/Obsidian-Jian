@@ -1,9 +1,9 @@
-/* Margin (笺) — Refined Obsidian-Native Styles */
+/* Jian (笺) — Refined Obsidian-Native Styles */
 
-@keyframes margin-popover-in {
+@keyframes jian-popover-in {
   from {
     opacity: 0;
-    transform: translateY(4px) scale(0.985);
+    transform: translateY(3px) scale(0.985);
   }
   to {
     opacity: 1;
@@ -11,130 +11,139 @@
   }
 }
 
-/* 1. Highlight-Triggered 2-Row Capture Popover (ADR 0005) */
-.margin-highlight-popover {
+/* 1. Highlight-Triggered Capture Popover (Obsidian-native menu aesthetic) */
+.jian-popover {
   position: fixed;
-  left: var(--margin-popup-x, 16px);
-  top: var(--margin-popup-y, 16px);
+  left: var(--jian-popup-x, 16px);
+  top: var(--jian-popup-y, 16px);
   z-index: var(--layer-popover, 60);
   display: flex;
   flex-direction: column;
-  min-width: 224px;
-  max-width: 288px;
+  gap: 2px;
+  min-width: 192px;
+  max-width: 248px;
   padding: 5px;
-  border-radius: 10px;
+  border-radius: 9px;
   border: 1px solid var(--background-modifier-border);
   background-color: var(--background-primary);
-  box-shadow: var(--shadow-l, 0 8px 24px rgba(0, 0, 0, 0.16));
-  animation: margin-popover-in 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  box-shadow: var(--shadow-s, 0 4px 16px rgba(0, 0, 0, 0.14));
+  user-select: none;
+  animation: jian-popover-in 110ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.margin-popover-divider {
-  height: 1px;
-  margin: 4px 6px;
-  background-color: var(--background-modifier-border);
-  opacity: 0.7;
-}
-
-.margin-popover-item {
+.jian-popover-header {
   display: flex;
   align-items: center;
-  gap: 9px;
-  width: 100%;
-  min-height: 32px;
-  padding: 6px 10px;
-  border: none;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--text-normal);
-  font-size: var(--font-ui-small, 13px);
-  font-weight: 450;
-  text-align: left;
-  cursor: pointer;
-  box-shadow: none;
-  transition: background-color 100ms ease, color 100ms ease;
+  gap: 6px;
+  padding: 3px 8px 5px 8px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: var(--font-semibold, 600);
+  letter-spacing: 0.02em;
 }
 
-.margin-popover-item:hover,
-.margin-popover-item:focus-visible {
-  background-color: var(--background-modifier-hover);
-  color: var(--text-normal);
-}
-
-.margin-popover-primary {
-  font-weight: 500;
-}
-
-.margin-popover-icon {
+.jian-popover-brand-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  color: var(--interactive-accent);
+  flex-shrink: 0;
+}
+
+.jian-popover-brand-icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.jian-popover-title {
+  line-height: 1;
+}
+
+.jian-popover-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small, 13px);
+  line-height: 1.3;
+  cursor: pointer;
+  transition: background-color 90ms ease, color 90ms ease;
+}
+
+.jian-popover-item:hover,
+.jian-popover-item:focus-visible {
+  background-color: var(--background-modifier-hover);
+  outline: none;
+}
+
+.jian-popover-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
   color: var(--text-muted);
   flex-shrink: 0;
 }
 
-.margin-popover-icon-accent {
+.jian-popover-icon-accent {
   color: var(--interactive-accent);
 }
 
-.margin-popover-icon svg {
-  width: 15px;
-  height: 15px;
+.jian-popover-icon svg {
+  width: 14px;
+  height: 14px;
 }
 
-.margin-popover-label {
+.jian-popover-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* Split row: [ Capture to: NoteName | ⇄ ] */
-.margin-popover-split {
+/* Split row: [ icon NoteName ] [ trailing pin/switch icon ] */
+.jian-popover-split {
   display: flex;
   align-items: center;
   gap: 2px;
   width: 100%;
 }
 
-.margin-popover-split-main {
+.jian-popover-split-main {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-.margin-popover-split-sep {
-  width: 1px;
-  height: 18px;
-  margin: 0 2px;
-  background-color: var(--background-modifier-border);
-  flex-shrink: 0;
-}
-
-.margin-popover-split-switch {
+.jian-popover-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: none;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--text-muted);
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--text-faint);
   cursor: pointer;
   flex-shrink: 0;
-  box-shadow: none;
-  transition: background-color 100ms ease, color 100ms ease;
+  transition: background-color 90ms ease, color 90ms ease;
 }
 
-.margin-popover-split-switch:hover,
-.margin-popover-split-switch:focus-visible {
+.jian-popover-action:hover,
+.jian-popover-action:focus-visible {
   background-color: var(--background-modifier-hover);
   color: var(--text-normal);
+  outline: none;
 }
 
-.margin-popover-split-switch svg {
-  width: 14px;
-  height: 14px;
+.jian-popover-action svg {
+  width: 13px;
+  height: 13px;
 }
 
 /* 2. Reading View CSS Custom Highlight Jump Target */

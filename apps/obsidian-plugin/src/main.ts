@@ -23,7 +23,14 @@ export default class JianPlugin extends Plugin {
     // Warm up the inlined Rust WebAssembly core in the background.
     void ensureWasmReady();
 
-    this.highlightPopover = new HighlightPopoverController(this.app, () => this.settings);
+    this.highlightPopover = new HighlightPopoverController(
+      this.app,
+      () => this.settings,
+      async (path) => {
+        this.settings.defaultTargetNote = path;
+        await this.saveSettings();
+      },
+    );
     this.detachHighlightPopover = this.highlightPopover.attach(document);
 
     registerCaptureCommandsAndMenus(
