@@ -1,15 +1,16 @@
 {
   "name": "obsidian-jian-workspace",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Jian (笺) - Local-first knowledge capture plugin for Obsidian",
   "workspaces": [
     "apps/obsidian-plugin"
   ],
   "scripts": {
-    "build:wasm": "wasm-pack build bindings/jian-wasm --target web --release --out-dir ../../apps/obsidian-plugin/src/wasm-pkg",
+    "build:wasm": "wasm-pack build bindings/jian-wasm --target web --release --out-dir ../../apps/obsidian-plugin/src/wasm-pkg && rm -f apps/obsidian-plugin/src/wasm-pkg/.gitignore",
     "build:plugin": "npm --workspace=apps/obsidian-plugin run build",
-    "build": "npm run build:wasm && npm run build:plugin && node scripts/sync-manifests.mjs",
+    "build": "npm run build:plugin && node scripts/sync-manifests.mjs",
+    "build:all": "npm run build:wasm && npm run build",
     "dev": "npm --workspace=apps/obsidian-plugin run dev",
     "typecheck": "npm --workspace=apps/obsidian-plugin run typecheck",
     "lint": "eslint apps/obsidian-plugin/src tests",

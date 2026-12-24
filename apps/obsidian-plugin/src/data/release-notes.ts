@@ -12,6 +12,20 @@ export interface ReleaseNoteEntry {
  */
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '0.1.2',
+    date: '2026-12-24',
+    highlights: {
+      en: [
+        'Committed prebuilt WebAssembly bindings so Obsidian Community Directory scanners resolve full TypeScript types and verify reproducible main.js builds.',
+        'Replaced deprecated .instanceOf(HTMLElement) checks with cross-window-safe nodeType checks for zero lint warnings.',
+      ],
+      zh: [
+        '纳入预编译的 WebAssembly 绑定文件，使 Obsidian 官方审核扫描器可解析完整 TypeScript 类型并实现 main.js 字节级可复现构建校验。',
+        '将已弃用的 .instanceOf(HTMLElement) 替换为跨窗口安全的 nodeType 检查，全面清零扫描警告。',
+      ],
+    },
+  },
+  {
     version: '0.1.1',
     date: '2026-12-24',
     highlights: {

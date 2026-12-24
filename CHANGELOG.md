@@ -2,6 +2,12 @@
 
 All notable changes to **Jian (笺)** will be documented in this file.
 
+## [0.1.2] - 2026-12-24
+
+### Changed
+- Committed generated WebAssembly bindings (`src/wasm-pkg/`) and decoupled `npm run build` (pure Node/esbuild) from `npm run build:wasm` so Obsidian's automated scanner resolves full TypeScript types and reproduces `main.js` byte-for-byte.
+- Replaced deprecated `.instanceOf(HTMLElement)` calls with cross-window-safe `nodeType === Node.ELEMENT_NODE` checks to eliminate all Obsidian 1.16+ deprecation recommendations.
+
 ## [0.1.1] - 2026-12-24
 
 ### Changed

@@ -34,8 +34,12 @@ function normalizeWhitespace(input: string): string {
   return input.replace(/\s+/g, ' ').trim();
 }
 
+function isHtmlElement(node: Node): node is HTMLElement {
+  return node.nodeType === Node.ELEMENT_NODE;
+}
+
 function isHiddenNode(node: Node, root: HTMLElement): boolean {
-  let el: HTMLElement | null = node.instanceOf(HTMLElement) ? node : node.parentElement;
+  let el: HTMLElement | null = isHtmlElement(node) ? node : node.parentElement;
   while (el && el !== root) {
     if (el.matches(SKIP_SELECTOR)) return true;
     el = el.parentElement;
@@ -44,7 +48,7 @@ function isHiddenNode(node: Node, root: HTMLElement): boolean {
 }
 
 function nearestBlockAncestor(node: Node, root: HTMLElement): HTMLElement {
-  let el: HTMLElement | null = node.instanceOf(HTMLElement) ? node : node.parentElement;
+  let el: HTMLElement | null = isHtmlElement(node) ? node : node.parentElement;
   while (el && el !== root) {
     if (BLOCK_TAGS.has(el.tagName)) return el;
     el = el.parentElement;
@@ -357,7 +361,7 @@ export function highlightTextQuoteInDom(
     );
     scroller.scrollTo({ top: targetTop, behavior: 'smooth' });
   } else {
-    const startEl = range.startContainer.instanceOf(HTMLElement)
+    const startEl = isHtmlElement(range.startContainer)
       ? range.startContainer
       : range.startContainer.parentElement;
     startEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });

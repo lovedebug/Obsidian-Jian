@@ -4,7 +4,6 @@ node_modules/
 # Rust / Cargo build outputs
 target/
 **/pkg/
-apps/obsidian-plugin/src/wasm-pkg/
 
 # Plugin build artifacts (built by CI/release, not committed except when testing locally)
 main.js

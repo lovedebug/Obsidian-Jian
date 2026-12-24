@@ -1,0 +1,21 @@
+{
+  "name": "jian-wasm",
+  "type": "module",
+  "description": "WebAssembly bindings for jian-core.",
+  "version": "0.1.2",
+  "license": "SEE LICENSE IN ../../LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lovedebug/Obsidian-Jian"
+  },
+  "files": [
+    "jian_wasm_bg.wasm",
+    "jian_wasm.js",
+    "jian_wasm.d.ts"
+  ],
+  "main": "jian_wasm.js",
+  "types": "jian_wasm.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

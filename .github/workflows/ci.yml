@@ -33,7 +33,7 @@ jobs:
         run: npm run test:rust
 
       - name: Build WASM and Obsidian plugin bundle
-        run: npm run build
+        run: npm run build:all
 
       - name: Typecheck TypeScript
         run: npm run typecheck

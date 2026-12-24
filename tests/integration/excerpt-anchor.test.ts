@@ -9,16 +9,6 @@ import {
   resolveTextQuoteInDom,
 } from '../../apps/obsidian-plugin/src/services/excerpt-anchor';
 
-// Polyfill Obsidian's cross-window Node.prototype.instanceOf in jsdom.
-if (typeof Node !== 'undefined' && !('instanceOf' in Node.prototype)) {
-  Object.defineProperty(Node.prototype, 'instanceOf', {
-    value<T>(this: Node, type: new (...args: unknown[]) => T): boolean {
-      return this instanceof type;
-    },
-    configurable: true,
-  });
-}
-
 afterEach(() => {
   document.body.replaceChildren();
   vi.unstubAllGlobals();
