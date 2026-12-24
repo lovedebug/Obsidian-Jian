@@ -1,24 +1,75 @@
-# Margin Architecture
+# Margin (笺) — Architecture & Code Map
 
-Margin (**笺**) uses a strict two-layer **TypeScript Host + Rust Core (WebAssembly)** architecture so that all Markdown parsing, cross-paragraph highlighting, anchoring, templating, and deduplication logic stays 100% independent of the Obsidian API.
+Margin uses a strict **Rust Core + Inlined WebAssembly + TypeScript Obsidian Host** architecture so all Markdown parsing, highlighting, anchoring, templating, deduplication, and sync logic remains 100% independent of Obsidian and reusable across platforms.
 
-## Layer Responsibilities
+## 1. High-Level Layers
 
-### 1. Rust Core (`crates/margin-core`)
-Pure Rust library with zero DOM or Obsidian dependencies (reusable for future `margin-cli` and AI Agent workflows):
-- `markdown`: UTF-16 ↔ UTF-8 offset conversion, YAML frontmatter & fenced code block detection, ATX heading resolution (`{{section}}`), structural line prefix analysis (`- `, `1. `, `> `, `## `), and visible-text projection for Reading View round-trips.
-- `highlight`: Cross-paragraph `==...==` planner that splits multi-paragraph selections safely across blank lines, preserves list/blockquote/heading prefixes and trailing `^block-id`s, merges overlapping highlights without broken `====`, and captures when the cursor rests inside an existing `==...==` span.
-- `anchor`: W3C `TextQuoteSelector` (`exact`, `prefix`, `suffix`) builder and raw Markdown locator for both Reading View capture and `obsidian://margin` jump-back.
-- `block_id`: Optional deterministic 6-char hex Block ID generator and parser (preserves existing user-written IDs).
-- `dedup`: FNV-1a content hashing and normalized idempotency checks inside target note sections.
-- `template`: Customizable excerpt template renderer with automatic list/blockquote continuation indentation across multi-paragraph selections.
-- `daily_note`: Section-aware Markdown merger (`## Reading Highlights` → `### Title`) that preserves surrounding sections cleanly.
-- `sync`: V2-ready highlight extraction and structured record types.
+```text
+┌─────────────────────────────────────────────────────────────┐
+│  Obsidian Plugin Host (TypeScript · apps/obsidian-plugin)   │
+│  commands/ · ui/ · settings/ · services/ · data/            │
+└──────────────────────────┬──────────────────────────────────┘
+                           │ JSON over wasm-bindgen
+                           ▼
+┌─────────────────────────────────────────────────────────────┐
+│  WASM Boundary (Rust · bindings/margin-wasm)                │
+│  Inlined into main.js via esbuild binary loader             │
+└──────────────────────────┬──────────────────────────────────┘
+                           │ Pure Rust API
+                           ▼
+┌─────────────────────────────────────────────────────────────┐
+│  Core Engine (Pure Rust · crates/margin-core)               │
+│  Zero DOM / Zero Obsidian / Zero I/O                        │
+│  markdown · highlight · anchor · block_id · dedup ·         │
+│  template · daily_note · sync                               │
+└─────────────────────────────────────────────────────────────┘
+```
 
-### 2. WebAssembly Binding (`bindings/margin-wasm`)
-Thin `wasm-bindgen` JSON boundary compiled via `wasm-pack --target web --release`.
+## 2. End-to-End Capture Data Flow
 
-### 3. Obsidian Plugin Host (`apps/obsidian-plugin`)
-- **Single-file Inlined WASM**: `esbuild` bundles `margin_wasm_bg.wasm` inline into `main.js` (`loader: { '.wasm': 'binary' }`), eliminating external `.wasm` files and network requests so `isDesktopOnly: false` works on Desktop, iOS, and Android.
-- **Atomic Capture Flow**: Preflight validation → Pure Rust WASM planning → Target note write → Source note update with automatic rollback on failure.
-- **Protocol Handler**: Registers `obsidian://margin` via `Plugin.registerObsidianProtocolHandler`, highlighting exact cross-paragraph ranges via CSS Custom Highlight API (`::highlight(margin-excerpt-target)`) in Reading View and CodeMirror selection in Editing/Live Preview.
+1. **Selection Resolution** (`services/capture-service.ts`):
+   - *Editing / Live Preview*: Reads primary CodeMirror selection as UTF-16 offsets and raw Markdown text.
+   - *Reading View*: Extracts a W3C `TextQuoteSelector` from live DOM (`services/excerpt-anchor.ts`), reads raw Markdown from the Vault, and calls Rust `locate_quote_json` to map back to exact UTF-16 offsets.
+2. **Preflight Validation**:
+   - Checks optional folder whitelist, blocks self-capture, and inspects target note / Daily Note (`services/daily-note-service.ts`) without mutating disk.
+3. **Pure Planning in Rust WASM** (`margin-core::plan_capture`):
+   - Converts UTF-16 → UTF-8 offsets, guards against YAML frontmatter and fenced code blocks.
+   - Splits cross-paragraph selections into valid per-block `==...==` edits while preserving structural prefixes (`- `, `1. `, `> `, `## `) and merging overlapping highlights.
+   - Builds `TextQuoteSelector` (or optional deterministic 6-char `^block-id`), renders custom excerpt template with multi-paragraph indentation, and merges idempotently into `## <section_heading>` → `### <title>`.
+4. **Atomic Commit with Rollback** (`services/capture-service.ts`):
+   - Writes target note first (creating folders/file if needed), then applies source edits via `editor.transaction` (preserving undo stack) or `vault.process`.
+   - If the source update fails after the target note was mutated, rolls back the target note automatically (restoring previous content or trashing the newly created file).
+
+## 3. Repository Code Map
+
+### Rust Workspace
+- `crates/margin-core/src/lib.rs` — Top-level `plan_capture` orchestrator & `obsidian://margin` URI builder.
+- `crates/margin-core/src/markdown/mod.rs` — UTF-16/UTF-8 offsets, frontmatter, fenced code ranges, ATX headings, structural prefixes, visible-text projection.
+- `crates/margin-core/src/highlight/mod.rs` — Cross-paragraph highlight planner, overlap merging, enclosing highlight detection.
+- `crates/margin-core/src/anchor/mod.rs` — W3C `TextQuoteSelector` builder & context-disambiguated raw Markdown locator.
+- `crates/margin-core/src/block_id/mod.rs` — Optional deterministic 6-char hex Block ID parser/generator.
+- `crates/margin-core/src/template/mod.rs` — Custom excerpt template renderer with list/blockquote multi-paragraph continuation.
+- `crates/margin-core/src/daily_note/mod.rs` — Section/subheading-aware Markdown merger.
+- `crates/margin-core/src/dedup/mod.rs` — FNV-1a 64-bit content hashing & normalized same-note deduplication.
+- `crates/margin-core/src/sync/mod.rs` — V2-ready highlight extraction & structured records.
+- `bindings/margin-wasm/src/lib.rs` — `wasm-bindgen` JSON FFI exports.
+
+### Obsidian Plugin Host (`apps/obsidian-plugin/src/`)
+- `main.ts` — Plugin lifecycle, WASM warm-up, icon registration, protocol registration, versioned release-notes check.
+- `commands/capture-commands.ts` — Commands and unified Editor/Reading View context menu registration.
+- `services/capture-service.ts` — Atomic capture & highlight-only orchestration with rollback.
+- `services/daily-note-service.ts` — Core `.obsidian/daily-notes.json` reader, path builder, template renderer.
+- `services/excerpt-anchor.ts` — Reading View DOM `TextQuoteSelector` capture/resolve & CSS Custom Highlight flash.
+- `services/protocol-service.ts` — `obsidian://margin` URI handler for both Reading View and Editing mode.
+- `services/wasm-bridge.ts` — Typed wrapper initializing inlined `margin_wasm_bg.wasm` bytes.
+- `services/i18n.ts` — Auto-detected English/Chinese translations.
+- `ui/icons.ts` — Monochrome `margin-jian` SVG icon registration.
+- `ui/selection-popup.ts` — Floating capture toolbar controller.
+- `ui/note-suggester.ts` — Fuzzy target note picker modal.
+- `ui/release-notes-modal.ts` — In-app "What's new" modal.
+- `settings/types.ts` & `settings/settings-tab.ts` — Settings schema, defaults, and progressive-disclosure Settings UI.
+- `data/release-notes.ts` — Curated bilingual release notes synced with `manifest.json`.
+
+### Build & Packaging
+- `apps/obsidian-plugin/esbuild.config.mjs` — Bundles `src/main.ts` + inlined `.wasm` into `apps/obsidian-plugin/main.js` and copies to root `main.js` (`format: cjs`, `platform: browser`, external `obsidian` only).
+- `scripts/sync-manifests.mjs` — Synchronizes `manifest.json`, `versions.json`, and `styles.css` from `apps/obsidian-plugin/` to repository root for Obsidian Community Store and BRAT compatibility.
