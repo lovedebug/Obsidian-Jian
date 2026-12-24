@@ -71,6 +71,9 @@ const EN = {
   'settings.template.desc': 'Customize how each highlight is written. Supports {{content}}, {{source_link}}, {{title}}, {{section}}, {{date}}, {{time}}.',
   'settings.template.reset': 'Reset default',
   'settings.template.preview': 'Preview',
+  'settings.template.previewTitle': 'AI Agent Architecture',
+  'settings.template.previewSection': 'Core Tools',
+  'settings.template.previewContent': 'The ability to use tools effectively is a fundamental characteristic.\n\nTool orchestration enables multi-step autonomy.',
 
   'settings.advanced.summary': 'Advanced settings',
   'settings.dailyFolder.name': 'Daily note folder override',
@@ -124,7 +127,7 @@ const ZH: Record<TranslationKey, string> = {
   'modal.pickNotePlaceholder': '选择目标笔记',
 
   'release.title': '笺（Jian）v{version} 更新记录',
-  'release.subtitle': 'Capture thoughts. Preserve context.',
+  'release.subtitle': '留存灵感，保留出处。',
   'release.fullChangelog': '在 GitHub 查看完整记录',
   'release.gotIt': '知道了',
 
@@ -147,7 +150,7 @@ const ZH: Record<TranslationKey, string> = {
   'notice.hotkeysHint': '请在「设置 → 快捷键」中搜索 Jian，为摘录命令绑定 Ctrl+Shift+H。',
 
   'settings.banner.title': 'Jian · 笺',
-  'settings.banner.subtitle': 'Capture thoughts. Preserve context.',
+  'settings.banner.subtitle': '留存灵感，保留出处。',
   'settings.banner.changelogTooltip': '查看更新记录',
 
   'settings.heading.general': '常用设置',
@@ -169,6 +172,9 @@ const ZH: Record<TranslationKey, string> = {
   'settings.template.desc': '自定义每条摘录的写入格式，支持 {{content}}、{{source_link}}、{{title}}、{{section}}、{{date}}、{{time}}。',
   'settings.template.reset': '恢复默认',
   'settings.template.preview': '效果预览',
+  'settings.template.previewTitle': 'AI 智能体架构笔记',
+  'settings.template.previewSection': '核心能力',
+  'settings.template.previewContent': '高效使用工具的能力，是自主智能体的核心特征。\n\n多步骤编排让知识整理形成真正的闭环。',
 
   'settings.advanced.summary': '高级设置',
   'settings.dailyFolder.name': '自定义日记目录',

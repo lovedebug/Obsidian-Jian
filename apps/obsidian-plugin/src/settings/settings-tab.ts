@@ -179,24 +179,24 @@ export class MarginSettingTab extends PluginSettingTab {
       const alias =
         s.linkAlias.trim() ||
         (s.anchorMode === 'block-id' ? t('link.source') : t('link.locate'));
-      const fileLink = '[[Clippings/AI Agent Architecture|AI Agent Architecture]]';
-      const excerptLink = `[${alias}](<obsidian://jian?file=Clippings%2FAI%20Agent%20Architecture.md&quote=...>)`;
+      const previewTitle = t('settings.template.previewTitle');
+      const fileLink = `[[Clippings/${previewTitle}|${previewTitle}]]`;
+      const excerptLink = `[${alias}](<obsidian://jian?file=Clippings%2F${encodeURIComponent(previewTitle)}.md&quote=...>)`;
       const sourceLink =
         s.anchorMode === 'block-id'
-          ? `[[Clippings/AI Agent Architecture#^a83f21|${alias}]]`
+          ? `[[Clippings/${previewTitle}#^a83f21|${alias}]]`
           : s.includeFileLink
             ? `${fileLink} · ${excerptLink}`
             : excerptLink;
 
       try {
         const rendered = await renderTemplatePreviewWasm(s.excerptTemplate, {
-          content:
-            'The ability to use tools effectively is a fundamental characteristic.\n\nTool orchestration enables multi-step autonomy.',
+          content: t('settings.template.previewContent'),
           source_link: sourceLink,
           file_link: fileLink,
           excerpt_link: excerptLink,
-          title: 'AI Agent Architecture',
-          section: 'Core Tools',
+          title: previewTitle,
+          section: t('settings.template.previewSection'),
           block_id: s.anchorMode === 'block-id' ? '^a83f21' : '',
           date: now.format('YYYY-MM-DD'),
           time: now.format('HH:mm'),
