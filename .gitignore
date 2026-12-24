@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Rust / Cargo build outputs
+target/
+**/pkg/
+apps/obsidian-plugin/src/wasm-pkg/
+
+# Plugin build artifacts (built by CI/release, not committed except when testing locally)
+main.js
+*.js.map
+apps/obsidian-plugin/main.js
+apps/obsidian-plugin/styles.css.map
+apps/obsidian-plugin/dist/
+dist/
+
+# Test & coverage
+coverage/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/

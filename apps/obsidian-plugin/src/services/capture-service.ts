@@ -1,0 +1,352 @@
+import { App, Editor, MarkdownView, Notice, TFile, moment, normalizePath } from 'obsidian';
+
+import type { MarginSettings } from '../settings/types';
+import { createNoteAtPath, prepareDailyNote } from './daily-note-service';
+import { captureTextQuoteFromDom } from './excerpt-anchor';
+import { t } from './i18n';
+import {
+  MarginWasmError,
+  TextEdit,
+  locateQuoteInMarkdownWasm,
+  planCaptureWasm,
+  planHighlightOnlyWasm,
+} from './wasm-bridge';
+
+export interface ActiveSelectionContext {
+  file: TFile;
+  view: MarkdownView;
+  mode: 'editor' | 'reading';
+  sourceMarkdown: string;
+  startUtf16: number;
+  endUtf16: number;
+}
+
+/** Checks whether `filePath` is allowed by the optional comma/newline-separated folder whitelist. */
+export function isPathAllowedByWhitelist(filePath: string, whitelistRaw: string): boolean {
+  const entries = whitelistRaw
+    .split(/[\n,]/)
+    .map((entry) => normalizePath(entry.trim()).replace(/^\/+|\/+$/g, ''))
+    .filter((entry) => entry.length > 0 && entry !== '.');
+
+  if (entries.length === 0) return true;
+
+  const normalizedFile = normalizePath(filePath);
+  return entries.some(
+    (folder) => normalizedFile === folder || normalizedFile.startsWith(`${folder}/`),
+  );
+}
+
+/** Resolves the display title for a source note (frontmatter title if enabled, else file basename). */
+export function resolveSourceTitle(app: App, file: TFile, useFrontmatterTitle: boolean): string {
+  if (useFrontmatterTitle) {
+    const cache = app.metadataCache.getFileCache(file);
+    const fmTitle: unknown = cache?.frontmatter?.title;
+    if (typeof fmTitle === 'string' && fmTitle.trim()) {
+      return fmTitle.trim();
+    }
+  }
+  return file.basename;
+}
+
+/** Pre-expands parameterized Moment.js tokens like `{{date:YYYY/MM/DD}}` and `{{time:HH:mm:ss}}`. */
+export function expandCustomDateTimeTokens(template: string, now = moment()): string {
+  return template
+    .replace(/\{\{\s*date:([^}]+)\s*\}\}/gi, (_m, fmt: string) => now.format(fmt.trim()))
+    .replace(/\{\{\s*time:([^}]+)\s*\}\}/gi, (_m, fmt: string) => now.format(fmt.trim()));
+}
+
+function resolveLinkAlias(settings: MarginSettings): string {
+  const custom = settings.linkAlias.trim();
+  if (custom) return custom;
+  return settings.anchorMode === 'block-id' ? t('link.source') : t('link.locate');
+}
+
+function showWasmErrorNotice(error: MarginWasmError): void {
+  switch (error.code) {
+    case 'empty_selection':
+      new Notice(t('notice.emptySelection'));
+      return;
+    case 'inside_frontmatter':
+      new Notice(t('notice.insideFrontmatter'));
+      return;
+    case 'inside_code_block':
+      new Notice(t('notice.insideCodeBlock'));
+      return;
+    default:
+      new Notice(t('notice.captureFailed', { reason: error.message }));
+  }
+}
+
+/** Applies Rust-computed UTF-16 text edits atomically to an active Obsidian Editor (preserving undo history). */
+function applyEditsToEditor(editor: Editor, edits: TextEdit[]): void {
+  if (edits.length === 0) return;
+  editor.transaction({
+    changes: edits.map((edit) => ({
+      from: editor.offsetToPos(edit.start_utf16),
+      to: editor.offsetToPos(edit.end_utf16),
+      text: edit.replacement,
+    })),
+  });
+}
+
+/** Resolves the active selection from either Editing/Live Preview or Reading View. */
+export async function resolveActiveSelection(
+  app: App,
+  view: MarkdownView,
+  explicitDomRange?: Range,
+): Promise<ActiveSelectionContext | null> {
+  const file = view.file;
+  if (!file) return null;
+
+  if (view.getMode() === 'source') {
+    const editor = view.editor;
+    const selections = editor.listSelections();
+    if (!selections.length) return null;
+
+    const primary = selections[0];
+    const anchorOffset = editor.posToOffset(primary.anchor);
+    const headOffset = editor.posToOffset(primary.head);
+    const startUtf16 = Math.min(anchorOffset, headOffset);
+    const endUtf16 = Math.max(anchorOffset, headOffset);
+
+    return {
+      file,
+      view,
+      mode: 'editor',
+      sourceMarkdown: editor.getValue(),
+      startUtf16,
+      endUtf16,
+    };
+  }
+
+  // Reading View: extract a W3C TextQuoteSelector from DOM and resolve exact UTF-16 offsets in Rust.
+  const previewRoot = view.containerEl.querySelector<HTMLElement>('.markdown-preview-view');
+  const domSelection = view.containerEl.ownerDocument.getSelection();
+  const range =
+    explicitDomRange ??
+    (domSelection && domSelection.rangeCount > 0 && !domSelection.isCollapsed
+      ? domSelection.getRangeAt(0)
+      : undefined);
+
+  if (!previewRoot || !range) {
+    new Notice(t('notice.emptySelection'));
+    return null;
+  }
+
+  const quote = captureTextQuoteFromDom(previewRoot, range);
+  if (!quote) {
+    new Notice(t('notice.emptySelection'));
+    return null;
+  }
+
+  const sourceMarkdown = await app.vault.read(file);
+  const located = await locateQuoteInMarkdownWasm(sourceMarkdown, quote);
+  if (!located) {
+    new Notice(t('notice.cannotLocateInSource'));
+    return null;
+  }
+
+  return {
+    file,
+    view,
+    mode: 'reading',
+    sourceMarkdown,
+    startUtf16: located.start_utf16,
+    endUtf16: located.end_utf16,
+  };
+}
+
+/**
+ * Atomic capture pipeline:
+ * 1. Validates whitelist, selection, and target note availability before touching disk.
+ * 2. Computes cross-paragraph highlight edits & target note merge purely in Rust WASM.
+ * 3. Writes target note and source note with full rollback if the second write fails.
+ */
+export async function executeCapture(
+  app: App,
+  settings: MarginSettings,
+  view: MarkdownView,
+  options: {
+    targetFile?: TFile | null;
+    explicitDomRange?: Range;
+  } = {},
+): Promise<boolean> {
+  const sourceFile = view.file;
+  if (!sourceFile) return false;
+
+  if (!isPathAllowedByWhitelist(sourceFile.path, settings.sourceFolderWhitelist)) {
+    new Notice(t('notice.folderNotAllowed'));
+    return false;
+  }
+
+  const selectionCtx = await resolveActiveSelection(app, view, options.explicitDomRange);
+  if (!selectionCtx) return false;
+
+  const now = moment();
+
+  // Resolve target note (explicit note or today's Daily Note) WITHOUT mutating disk yet.
+  let targetFile: TFile | null = options.targetFile ?? null;
+  let targetPath = targetFile?.path ?? '';
+  let targetInitialContent = '';
+  let targetNeedsCreation = false;
+
+  if (targetFile) {
+    if (targetFile.path === sourceFile.path) {
+      new Notice(t('notice.sameFileBlocked'));
+      return false;
+    }
+    targetInitialContent = await app.vault.read(targetFile);
+  } else {
+    const daily = await prepareDailyNote(app, settings, now);
+    targetPath = daily.path;
+    if (targetPath === sourceFile.path) {
+      new Notice(t('notice.sameFileBlocked'));
+      return false;
+    }
+    if (daily.needsCreation && !settings.autoCreateDailyNote) {
+      new Notice(t('notice.dailyNoteMissing', { path: targetPath }));
+      return false;
+    }
+    targetFile = daily.file;
+    targetInitialContent = daily.initialContent;
+    targetNeedsCreation = daily.needsCreation;
+  }
+
+  const sourceTitle = resolveSourceTitle(app, sourceFile, settings.useFrontmatterTitle);
+  const expandedTemplate = expandCustomDateTimeTokens(settings.excerptTemplate, now);
+
+  let plan;
+  try {
+    plan = await planCaptureWasm({
+      source_markdown: selectionCtx.sourceMarkdown,
+      source_path: sourceFile.path,
+      source_title: sourceTitle,
+      vault_name: app.vault.getName(),
+      selection_start_utf16: selectionCtx.startUtf16,
+      selection_end_utf16: selectionCtx.endUtf16,
+      target_markdown: targetInitialContent,
+      section_heading: settings.sectionHeading,
+      excerpt_template: expandedTemplate,
+      link_alias: resolveLinkAlias(settings),
+      anchor_mode: settings.anchorMode,
+      include_file_link: settings.includeFileLink,
+      date_str: now.format('YYYY-MM-DD'),
+      time_str: now.format('HH:mm'),
+    });
+  } catch (error) {
+    if (error instanceof MarginWasmError) {
+      showWasmErrorNotice(error);
+    } else {
+      new Notice(
+        t('notice.captureFailed', {
+          reason: error instanceof Error ? error.message : String(error),
+        }),
+      );
+    }
+    return false;
+  }
+
+  const targetDisplayName =
+    targetFile?.basename ?? targetPath.split('/').pop()?.replace(/\.md$/i, '') ?? targetPath;
+
+  if (plan.duplicate && plan.source_edits.length === 0) {
+    new Notice(t('notice.alreadyCaptured', { name: targetDisplayName }));
+    return false;
+  }
+
+  // Step 1: Write target note (if new excerpt was added).
+  let createdTargetFile: TFile | null = null;
+  let targetMutated = false;
+
+  try {
+    if (plan.added_to_target) {
+      if (targetNeedsCreation) {
+        createdTargetFile = await createNoteAtPath(app, targetPath, plan.updated_target_markdown);
+        targetFile = createdTargetFile;
+      } else if (targetFile) {
+        await app.vault.process(targetFile, () => plan.updated_target_markdown);
+      }
+      targetMutated = true;
+    }
+
+    // Step 2: Apply source highlights (and optional Block ID) atomically.
+    if (plan.source_edits.length > 0) {
+      if (selectionCtx.mode === 'editor') {
+        applyEditsToEditor(selectionCtx.view.editor, plan.source_edits);
+      } else {
+        await app.vault.process(sourceFile, () => plan.updated_source_markdown);
+      }
+    }
+  } catch (error) {
+    // Rollback target note if source update failed so no partial state remains.
+    if (targetMutated) {
+      try {
+        if (createdTargetFile) {
+          await app.fileManager.trashFile(createdTargetFile);
+        } else if (targetFile) {
+          await app.vault.process(targetFile, () => targetInitialContent);
+        }
+      } catch {
+        // Best-effort rollback; surface the primary failure below.
+      }
+    }
+    new Notice(
+      t('notice.captureFailed', {
+        reason: error instanceof Error ? error.message : String(error),
+      }),
+    );
+    return false;
+  }
+
+  if (plan.duplicate) {
+    new Notice(t('notice.alreadyCaptured', { name: targetDisplayName }));
+  } else {
+    new Notice(t('notice.capturedTo', { name: targetDisplayName }));
+  }
+  return true;
+}
+
+/** Applies cross-paragraph `==...==` highlight edits only without touching any target note. */
+export async function executeHighlightOnly(
+  app: App,
+  view: MarkdownView,
+  explicitDomRange?: Range,
+): Promise<boolean> {
+  const selectionCtx = await resolveActiveSelection(app, view, explicitDomRange);
+  if (!selectionCtx) return false;
+
+  try {
+    const plan = await planHighlightOnlyWasm({
+      source_markdown: selectionCtx.sourceMarkdown,
+      source_path: selectionCtx.file.path,
+      selection_start_utf16: selectionCtx.startUtf16,
+      selection_end_utf16: selectionCtx.endUtf16,
+      anchor_mode: 'text-quote',
+    });
+
+    if (plan.already_highlighted || plan.edits.length === 0) {
+      new Notice(t('notice.alreadyHighlighted'));
+      return false;
+    }
+
+    if (selectionCtx.mode === 'editor') {
+      applyEditsToEditor(selectionCtx.view.editor, plan.edits);
+    } else {
+      await app.vault.process(selectionCtx.file, () => plan.updated_markdown);
+    }
+
+    new Notice(t('notice.highlightedOnly'));
+    return true;
+  } catch (error) {
+    if (error instanceof MarginWasmError) {
+      showWasmErrorNotice(error);
+    } else {
+      new Notice(
+        t('notice.captureFailed', {
+          reason: error instanceof Error ? error.message : String(error),
+        }),
+      );
+    }
+    return false;
+  }
+}

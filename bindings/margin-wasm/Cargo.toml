@@ -1,0 +1,19 @@
+[package]
+name = "margin-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "WebAssembly bindings for margin-core."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+margin-core = { path = "../../crates/margin-core" }
+serde.workspace = true
+serde_json.workspace = true
+wasm-bindgen.workspace = true
+
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = false
