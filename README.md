@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/jian-icon.png" alt="Jian (笺)" width="112" />
+  <img src="https://raw.githubusercontent.com/lovedebug/Obsidian-Jian/main/docs/assets/jian-icon.png" alt="Jian (笺)" width="112" />
 </p>
 
 <h1 align="center">Jian (笺)</h1>
@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
+  <strong>English</strong> · <a href="https://github.com/lovedebug/Obsidian-Jian/blob/main/README.zh-CN.md">简体中文</a>
 </p>
 
 ---
@@ -82,8 +82,8 @@ Click **Locate** to jump directly back to the exact highlighted passage. You can
 
 ## Privacy & WebAssembly
 
-Jian is 100% local-first and makes **zero network requests**. Its core Markdown parsing and highlighting engine (`apps/obsidian-plugin/src/wasm-pkg/jian_wasm_bg.wasm`) is compiled directly from the open-source Rust crates in this repository ([`crates/jian-core`](crates/jian-core) and [`bindings/jian-wasm`](bindings/jian-wasm)) and inlined into `main.js`. Anyone can reproduce it from source with `npm run build:all`.
+Jian is 100% local-first and makes **zero network requests**. Its core Markdown parsing and highlighting engine (`apps/obsidian-plugin/src/wasm-pkg/jian_wasm_bg.wasm`) is compiled directly from the open-source Rust crates in this repository ([`crates/jian-core`](https://github.com/lovedebug/Obsidian-Jian/tree/main/crates/jian-core) and [`bindings/jian-wasm`](https://github.com/lovedebug/Obsidian-Jian/tree/main/bindings/jian-wasm)) and inlined into `main.js`. Anyone can reproduce it from source with `npm run build:all`.
 
 ## License
 
-Licensed under the [MIT + No Capture License (MITNC-1.1)](LICENSE).
+Licensed under the [MIT + No Capture License (MITNC-1.1)](https://github.com/lovedebug/Obsidian-Jian/blob/main/LICENSE).

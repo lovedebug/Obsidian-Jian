@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/jian-icon.png" alt="笺 (Jian)" width="112" />
+  <img src="https://raw.githubusercontent.com/lovedebug/Obsidian-Jian/main/docs/assets/jian-icon.png" alt="笺 (Jian)" width="112" />
 </p>
 
 <h1 align="center">笺（Jian）</h1>
@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> · <strong>简体中文</strong>
+  <a href="https://github.com/lovedebug/Obsidian-Jian/blob/main/README.md">English</a> · <strong>简体中文</strong>
 </p>
 
 ---
@@ -82,8 +82,8 @@
 
 ## 隐私与 WebAssembly 说明
 
-笺（Jian）完全本地运行，**不发起任何网络请求**。插件内置的 WebAssembly 核心模块（`apps/obsidian-plugin/src/wasm-pkg/jian_wasm_bg.wasm`）由本仓库开源的 Rust 代码（[`crates/jian-core`](crates/jian-core) 与 [`bindings/jian-wasm`](bindings/jian-wasm)）直接编译而来并内联至 `main.js`，仅用于本地 Markdown 文本解析、跨段高亮与防重计算，任何人均可通过 `npm run build:all` 从源码本地复现。
+笺（Jian）完全本地运行，**不发起任何网络请求**。插件内置的 WebAssembly 核心模块（`apps/obsidian-plugin/src/wasm-pkg/jian_wasm_bg.wasm`）由本仓库开源的 Rust 代码（[`crates/jian-core`](https://github.com/lovedebug/Obsidian-Jian/tree/main/crates/jian-core) 与 [`bindings/jian-wasm`](https://github.com/lovedebug/Obsidian-Jian/tree/main/bindings/jian-wasm)）直接编译而来并内联至 `main.js`，仅用于本地 Markdown 文本解析、跨段高亮与防重计算，任何人均可通过 `npm run build:all` 从源码本地复现。
 
 ## 开源协议
 
-本项目采用 [MIT + No Capture License (MITNC-1.1)](LICENSE) 协议。
+本项目采用 [MIT + No Capture License (MITNC-1.1)](https://github.com/lovedebug/Obsidian-Jian/blob/main/LICENSE) 协议。
