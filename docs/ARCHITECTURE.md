@@ -36,9 +36,9 @@ Jian uses a strict **Rust Core + Inlined WebAssembly + TypeScript Obsidian Host*
    - Converts UTF-16 → UTF-8 offsets, guards against YAML frontmatter and fenced code blocks.
    - Splits cross-paragraph selections into valid per-block `==...==` edits while preserving structural prefixes (`- `, `1. `, `> `, `## `) and merging overlapping highlights.
    - Builds `TextQuoteSelector` (or optional deterministic 6-char `^block-id`), renders custom excerpt template with multi-paragraph indentation, and merges idempotently into `## <section_heading>` → `### <title>`.
-4. **Atomic Commit with Rollback** (`services/capture-service.ts`):
+4. **Target-first write with best-effort compensation** (`services/capture-service.ts`):
    - Writes target note first (creating folders/file if needed), then applies source edits via `editor.transaction` (preserving undo stack) or `vault.process`.
-   - If the source update fails after the target note was mutated, rolls back the target note automatically (restoring previous content or trashing the newly created file).
+   - If the source update fails after the target note was mutated, attempts to restore the prior target or trash the new note. The catch block suppresses recovery errors and reports the original error. No crash recovery or concurrent-edit protection is guaranteed.
 
 ## 3. Repository Code Map
 
@@ -57,14 +57,14 @@ Jian uses a strict **Rust Core + Inlined WebAssembly + TypeScript Obsidian Host*
 ### Obsidian Plugin Host (`apps/obsidian-plugin/src/`)
 - `main.ts` — Plugin lifecycle, WASM warm-up, icon registration, protocol registration, versioned release-notes check.
 - `commands/capture-commands.ts` — Commands and unified Editor/Reading View context menu registration.
-- `services/capture-service.ts` — Atomic capture & highlight-only orchestration with rollback.
+- `services/capture-service.ts` — Capture and highlight-only orchestration. See [write boundaries](adr/0005-write-consistency.md).
 - `services/daily-note-service.ts` — Core `.obsidian/daily-notes.json` reader, path builder, template renderer.
 - `services/excerpt-anchor.ts` — Reading View DOM `TextQuoteSelector` capture/resolve & CSS Custom Highlight flash.
 - `services/protocol-service.ts` — `obsidian://jian` URI handler for both Reading View and Editing mode.
 - `services/wasm-bridge.ts` — Typed wrapper initializing inlined `jian_wasm_bg.wasm` bytes.
 - `services/i18n.ts` — Auto-detected English/Chinese translations.
 - `ui/icons.ts` — Monochrome `jian-seal` SVG icon registration.
-- `ui/highlight-popover.ts` — Highlight-triggered 2-row split capture popover (ADR 0005).
+- `ui/highlight-popover.ts` — Highlight-triggered 2-row split capture popover ([capture spec](specs/capture.md)).
 - `ui/note-suggester.ts` — Fuzzy target note picker modal.
 - `ui/release-notes-modal.ts` — In-app "What's new" modal.
 - `settings/types.ts` & `settings/settings-tab.ts` — Settings schema, defaults, and progressive-disclosure Settings UI.
@@ -73,3 +73,7 @@ Jian uses a strict **Rust Core + Inlined WebAssembly + TypeScript Obsidian Host*
 ### Build & Packaging
 - `apps/obsidian-plugin/esbuild.config.mjs` — Bundles `src/main.ts` + inlined `.wasm` into `apps/obsidian-plugin/main.js` and copies to root `main.js` (`format: cjs`, `platform: browser`, external `obsidian` only).
 - `scripts/sync-manifests.mjs` — Synchronizes `manifest.json`, `versions.json`, and `styles.css` from `apps/obsidian-plugin/` to repository root for Obsidian Community Store and BRAT compatibility.
+
+### WASM rebuild constraints
+
+Regenerating bindings requires the Rust `wasm32-unknown-unknown` target and `wasm-pack`. Keep [release metadata](../bindings/jian-wasm/Cargo.toml) at `wasm-opt = false` to avoid a separate Binaryen download in CI. The [esbuild binary loader](../apps/obsidian-plugin/esbuild.config.mjs) packages the bytes in the JS bundle. This increases bundle size but avoids runtime fetches and mobile-specific file loading. Historical bundle sizes are measurements of a particular build, not a release budget.

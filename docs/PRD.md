@@ -22,11 +22,11 @@
 | Clean source notes (no `^block-id` by default) | Shipped | Default `text-quote` mode writes `==...==` only; links via `[[file|title]] · [Locate](<obsidian://jian?...>)`. |
 | Optional native Block ID mode | Shipped | Deterministic 6-char hex `^xxxxxx` attached to the first touched block; reuses existing user Block IDs. |
 | Editing / Live Preview & Reading View support | Shipped | Editor uses UTF-16 CodeMirror offsets; Reading View captures W3C `TextQuoteSelector` and resolves offsets in Rust. |
-| Multiple capture triggers | Shipped | Command Palette (user binds `Ctrl+Shift+H` / `Cmd+Shift+H`), right-click context menu, and toggleable floating selection popup. |
+| Multiple capture triggers | Shipped | Command Palette (user binds `Ctrl+Shift+H` / `Cmd+Shift+H`), right-click context menu, and toggleable highlight popover ([trigger details](specs/capture.md)). |
 | Smart Daily Note & arbitrary note targets | Shipped | Auto-reads `.obsidian/daily-notes.json` with optional overrides; fuzzy note picker for any vault note. |
-| Same-note deduplication & atomic rollback | Shipped | Normalized content comparison prevents duplicates; target/source write failure rolls back cleanly. |
+| Scoped deduplication & write recovery | Shipped | Compare excerpts within the target section. If the source edit throws after writing the target, attempt to undo the target change. See [limits](specs/capture.md). |
 | Customizable excerpt template | Shipped | Multi-paragraph list/blockquote continuation indentation + live WASM preview in Settings. |
-| Bilingual UI & in-app release notes | Shipped | Auto-detects Obsidian language (`en` / `zh`); shows concise changelog modal once per upgrade. |
+| Bilingual UI & in-app release notes | Shipped | Auto-detects Obsidian language (`en` / `zh`); optionally shows the changelog on a version mismatch. |
 | Desktop & Mobile (`isDesktopOnly: false`) | Shipped | Single-file inlined WASM bundle with zero Node.js built-ins. |
 
 ### V1 Guardrails (Intentional Constraints)

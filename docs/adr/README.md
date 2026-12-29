@@ -1,25 +1,31 @@
-# Architecture Decision Records (ADRs)
+# Jian 架构决策
 
-This directory records significant architectural, data-format, and UX decisions for **Jian (笺)**.
+[开发流程](../development.md) · [模板](0000-template.md) · [规格](../specs/README.md)
 
-## How We Use ADRs
+每个主题记录一个长期取舍。先查相关主题，能共享决策边界就合并。只有能独立选择、替换且影响长期维护的取舍才单独编号。操作流程、算法参数、布局和验收归入规格。
 
-- **Living docs** (`docs/PRD.md`, `docs/UX.md`, `docs/ARCHITECTURE.md`) describe *what the system is today*.
-- **ADRs** (`docs/adr/NNNN-*.md`) record *why a decision was made* and *what alternatives were rejected*.
-- Once an ADR is `Accepted`, its body is **immutable**. If a later decision replaces it, add a new ADR and update the old ADR's status to `Superseded by NNNN`.
+## 决策目录
 
-## Status Lifecycle
+|主题|有效状态|实现与验证|
+|---|---|---|
+|[0001 Rust 核心与内嵌 WASM](0001-rust-core-inlined-wasm.md)|Accepted|[架构](../ARCHITECTURE.md)|
+|[0002 插件身份与公共协议](0002-plugin-identity.md)|Accepted|[协议注册](../../apps/obsidian-plugin/src/main.ts) · [UX](../UX.md)|
+|[0003 原文定位与摘录快照](0003-source-anchoring.md)|Accepted · 扩展 Proposed|[定位规格](../specs/source-anchoring.md)|
+|[0004 摘录去重的范围与依据](0004-excerpt-dedup.md)|Accepted|[捕获规格 C2](../specs/capture.md)|
+|[0005 多文件写入与故障恢复](0005-write-consistency.md)|Accepted · 扩展 Proposed|[捕获规格 C3](../specs/capture.md) · [批注 AC-06](../specs/annotations.md)|
+|[0006 批注持久化与可重建索引](0006-annotation-storage.md)|Proposed|[批注规格 AC-05](../specs/annotations.md)|
+|[0007 选段、摘录与批注的身份及生命周期](0007-annotation-lifecycle.md)|Proposed|[批注规格](../specs/annotations.md)|
 
-`Proposed` → `Accepted` → (`Deprecated` | `Superseded by NNNN`)
+## 修订规则
 
-## Index
+- 同一决定的澄清、归并或证据补充可直接修订，追加日期、原因、修改前后差异和依据。保留历史建议。
+- 新方案先在相关主题下标 Proposed。现行条款保持有效，批准后记录批准人、日期、被替代的内容和迁移影响。反转原决策时另写替代 ADR，双向注明 Superseded 关系。无替代的废弃项标 Deprecated。
+- 同步检查索引、规格、技能、源码注释和旧链接。目录只列当前主题，历史快照中的编号按当时版本解释。
 
-| ID | Title | Status | Date |
-| --- | --- | --- | --- |
-| [0000](0000-template.md) | ADR Template | Reference | 2026-12-24 |
-| [0001](0001-rust-core-inlined-wasm.md) | Rust Core with Single-File Inlined WebAssembly | Accepted | 2026-12-24 |
-| [0002](0002-text-quote-anchor-over-block-id.md) | Default to Clean Highlights + TextQuote Anchors Over Mandatory Block IDs | Accepted | 2026-12-24 |
-| [0003](0003-cross-paragraph-atomic-capture.md) | Cross-Paragraph Highlighting, Same-Note Dedup, and Atomic Rollback | Accepted | 2026-12-24 |
-| [0004](0004-obsidian-standards-and-ux.md) | Obsidian Compliance, Dual-View Triggers, Streamlined Settings, and Update Modal | Accepted | 2026-12-24 |
-| [0005](0005-highlight-triggered-popover-and-default-note.md) | Highlight-Triggered Capture Popover and Default Target Note | Accepted | 2026-12-24 |
-| [0006](0006-rename-brand-to-jian.md) | Rename Brand and Plugin ID from Margin to Jian | Accepted | 2026-12-24 |
+## 整理记录
+
+2026-12-29 · 按维护者要求合并并连续编号。跨段高亮和浮层归入[捕获规格](../specs/capture.md)，设置与快捷键见 [UX](../UX.md)，版本提示见[更新规格](../specs/release-notes.md)。本次调整文档范围，未批准新方案。
+
+[原始记录](history/e932974/README.md) · [合并前工作稿](history/pre-merge.md)
+
+[内容迁移审计](history/audit.md)逐项列出取舍、现行依据及待确认的交互差异。

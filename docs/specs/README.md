@@ -1,0 +1,16 @@
+# 设计规格
+
+[开发流程](../development.md) · [ADR 索引](../adr/README.md) · [模板](0000-template.md)
+
+一份规格覆盖一项可独立验收的能力，可引用多份 ADR。ADR 保留取舍理由，规格写行为契约和验证方式。通用交互、架构与需求链接到现有文档，避免重复维护。
+
+|规格|状态|用途|
+|---|---|---|
+|[高亮和摘录](capture.md)|Implemented|既有功能的回溯规格，记录代码与历史要求的差异|
+|[原文定位](source-anchoring.md)|Implemented / Draft|分开描述现状和拟议防护|
+|[版本更新](release-notes.md)|Implemented|更新提示与设置行为|
+|[批注](annotations.md)|Draft|已知目标、候选设计、阻塞项和验收用例|
+
+Draft → In Review → Approved → Implementing → Implemented。批准前标明待定事项，实施前解决相关阻塞项。行为变化重新评审受影响部分，改变已接受决策另写 ADR。实现后补实际测试证据和未覆盖项。回溯规格的状态仅描述功能已存在。
+
+评审时让未参与讨论的人依据文档推演一次成功和一次失败。如果无法确定写入哪些文件、会否覆盖用户内容或怎样判断正确，继续补规格。

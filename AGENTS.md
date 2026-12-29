@@ -9,7 +9,8 @@ Before proposing or implementing non-trivial changes, consult:
 1. [`docs/PRD.md`](docs/PRD.md) — product scope, V1 shipped features, V2/V3 roadmap.
 2. [`docs/UX.md`](docs/UX.md) — interaction surfaces, settings hierarchy, icon & release-notes rules.
 3. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Rust/WASM/Obsidian layer boundaries and code map.
-4. [`docs/adr/README.md`](docs/adr/README.md) — immutable Architecture Decision Records explaining *why* key decisions were made.
+4. [`docs/adr/README.md`](docs/adr/README.md) — versioned Architecture Decision Records explaining *why* key decisions were made.
+5. [开发流程](docs/development.md) 和 [规格索引](docs/specs/README.md) — 跨模块能力、持久化或复杂交互先按 [.agents/skills/design-spec/SKILL.md](.agents/skills/design-spec/SKILL.md) 整理行为、失败恢复和验收条件。Proposed 和 Draft 不代表批准。
 
 ## Commands
 
@@ -29,8 +30,8 @@ npm test             # Rust cargo test --workspace + Vitest unit & real-WASM int
   - Never use `innerHTML` / unsanitized HTML injection or undocumented network telemetry.
   - Keep root `manifest.json`, `versions.json`, and `styles.css` synchronized with `apps/obsidian-plugin/` (via `scripts/sync-manifests.mjs`).
   - Always pass `npm run lint` (`eslint-plugin-obsidianmd`) with 0 errors.
-- **ADR-driven changes**: For any significant architectural, data-format, or UX decision, draft a new `docs/adr/NNNN-short-title.md` (`Status: Proposed`) using `docs/adr/0000-template.md` before coding, mark it `Accepted` upon approval, and update the corresponding living doc under `docs/`.
-- **Release synchronization**: Any version bump must update `manifest.json`, `apps/obsidian-plugin/manifest.json`, `versions.json`, `CHANGELOG.md`, and `apps/obsidian-plugin/src/data/release-notes.ts` together (verified by Vitest).
+- **ADR 维护**：先查现有主题。澄清和合并时追加修订历史，保留原决定和建议。重大扩展标 Proposed，批准后记录范围。独立新决策或反转旧决定时用 [模板](docs/adr/0000-template.md) 新建 ADR。同步更新索引、规格和现行引用。
+- **Release synchronization**: Any version bump must update `manifest.json`, `apps/obsidian-plugin/manifest.json`, `versions.json`, `CHANGELOG.md`, and `apps/obsidian-plugin/src/data/release-notes.ts` together (Vitest checks the current manifest version has non-empty English and Chinese highlights. Review the other files separately, see [release checks](docs/specs/release-notes.md)).
 
 ## 做决定前
 

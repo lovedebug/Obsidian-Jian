@@ -1,0 +1,117 @@
+diff --git a/anchor.mjs b/anchor.mjs
+new file mode 100644
+index 0000000..276be52
+--- /dev/null
++++ b/anchor.mjs
+@@ -0,0 +1,8 @@
++import {readFileSync} from 'node:fs'
++import {initSync,locate_quote_json} from './apps/obsidian-plugin/src/wasm-pkg/jian_wasm.js'
++initSync({module:readFileSync('apps/obsidian-plugin/src/wasm-pkg/jian_wasm_bg.wasm')})
++const a='甲说同意。春',b='乙写同意！冬'
++for(const [name,markdown,want] of [['原始',a+b,2],['前插','😀'+a+b,4],['移动',b+a,8],['重写','甲说赞成。春',null],['删除','',null],['删除第一处',b,null],['改写第一处','甲说赞成。春'+b,null],['同上下文',a+a,null],['加粗','甲说**同意**。春',4],['跨行','甲说\n同意。春',3]]){
++const selector={type:'TextQuoteSelector',exact:'同意',prefix:'甲说',suffix:'。春'}
++console.log(name,want,locate_quote_json(JSON.stringify({markdown,selector})))
++}
+diff --git a/lab.py b/lab.py
+new file mode 100644
+index 0000000..8b921be
+--- /dev/null
++++ b/lab.py
+@@ -0,0 +1,53 @@
++import tempfile,json,time,statistics,subprocess,platform
++from pathlib import Path
++print(platform.system(),platform.python_version())
++clock=time.perf_counter_ns
++for mode in 'ABCD':
++ times=[]
++ for _ in range(5):
++  with tempfile.TemporaryDirectory() as d:
++   root=Path(d)
++   data={str(i):'想法'*20 for i in range(500)}
++   def encode(x):
++    if mode in 'AB':return ''.join(f'{k} 同意 {v}\n' for k,v in x.items())
++    return json.dumps(x if mode=='C' else {'annotations':x},ensure_ascii=False)
++   file=root/('250.md' if mode=='B' else {'A':'摘录.md','C':'notes.json','D':'.obsidian/plugins/jian/data.json'}[mode])
++   file.parent.mkdir(parents=True,exist_ok=True)
++   t=clock()
++   if mode=='B':
++    for k,v in data.items():(root/(k+'.md')).write_text(encode({k:v}))
++   else:file.write_text(encode(data))
++   u=clock()
++   raw=''.join(p.read_text() for p in file.parent.iterdir())
++   v=clock()
++   assert raw.count('想法')==10000
++   w=clock()
++   for i in range(20):
++    s=file.read_text()
++    key='250 同意 ' if mode in 'AB' else '"250": "'
++    start=s.index(key)+len(key)
++    file.write_text(s[:start]+('观点' if i%2==0 else '想法')+s[start+2:])
++   times.append(((u-t)/1e6,(v-u)/1e6,(clock()-w)/2e7,file.stat().st_size))
++   if not _: 
++    # simulate removal of excerpt and plugin directory separately
++    print(mode,'survive excerpt/plugin removal',file!=root/'摘录.md',root/'.obsidian' not in file.parents)
++ print(mode,'median ms create/read/update, bytes',*[round(statistics.median(c),3) for c in zip(*times)])
++with tempfile.TemporaryDirectory() as d:
++ r=Path(d)
++ for case,base,left,right in [('same','原','甲','乙'),('apart','原\n中\n原','甲\n中\n原','原\n中\n乙'),('delete','原','','乙'),('json','[0,0]','[1,0]','[0,2]')]:
++  for k,s in zip('lbr',[left,base,right]):(r/k).write_text(s+'\n' if s else '')
++  p=subprocess.run(['git','merge-file','-p','l','b','r'],cwd=d,capture_output=True,text=True)
++  print(case,p.returncode,repr(p.stdout))
++ for a,b in [({'items':['甲']},{'items':['乙']}),({'a':'甲'},{'b':'乙'})]:
++  print('overwrite',b,'keys',a|b,'keep',[a,b])
++ for kind in ['direct','link','copy']:
++  f=r/'excerpt'
++  f.write_text({'direct':'1 原','link':'[[1]]','copy':'[[1]] 原'}[kind])
++  master=r/'1.md'
++  if kind!='direct':master.write_text('原')
++  f.write_text(f.read_text().replace('原','手改')+' 附记')
++  if kind!='direct':master.write_text('新版')
++  f.write_text((f.read_text()+'\n')*2)
++  print(kind,'copied',repr(f.read_text()),'visible',f.read_text() if kind=='direct' else f.read_text().replace('[[1]]',master.read_text()))
++  f.unlink()
++  print('after delete',master.read_text() if master.exists() else None)
+diff --git a/ui.py b/ui.py
+new file mode 100644
+index 0000000..62e6d1d
+--- /dev/null
++++ b/ui.py
+@@ -0,0 +1,38 @@
++from playwright.sync_api import sync_playwright
++with sync_playwright() as p:
++ b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
++ print(b.version)
++ for width in [390,1280]:
++  page=b.new_page(viewport={'width':width,'height':800})
++  for inline in [False,True]:
++   for many in [False,True]:
++    for auto in [True,False]:
++     page.set_content("""<style>body{max-width:720px;margin:16px auto;font:16px/24px sans-serif}aside{padding:8px;background:#eee}button{height:44px}</style>
++     <p>甲说<mark>同意</mark>。春</p><section></section><p id="next">乙写同意！冬</p>
++     <button id="add">批注</button><textarea hidden></textarea><button hidden id="save">保存</button><button hidden id="link">摘录</button><footer></footer>""")
++     page.evaluate("""([inline,many,auto])=>{
++      let notes=[],input=document.querySelector('textarea'),box=document.querySelector('section'),linked=auto;
++      function show(){
++        box.innerHTML='<button id="open">查看 '+notes.length+'</button><aside hidden></aside>';
++        let card=box.lastChild;card.textContent=notes.join(' / ');card.hidden=!inline;
++        if(!inline)card.style.position='absolute';
++        box.firstChild.onclick=()=>card.hidden=!card.hidden;
++        link.hidden=linked;
++        document.querySelector('footer').textContent=linked?notes.join(' / '):'';
++      }
++      add.onclick=()=>{input.hidden=save.hidden=false;input.value=many?'':notes[0]||''};
++      save.onclick=()=>{if(many)notes.push(input.value);else notes=[input.value];input.hidden=save.hidden=true;show()};
++      link.onclick=()=>{linked=true;show()};
++     }""",[inline,many,auto])
++     def y():return page.locator('#next').bounding_box()['y']
++     initial=y()
++     clicks=0
++     for s in ['甲的想法'*12,'乙的想法'*12]:
++      page.click('#add');page.fill('textarea',s);page.click('#save');clicks+=2
++      if page.is_visible('#link'):page.click('#link');clicks+=1
++     shift=y()-initial
++     if not inline:page.click('#open')
++     content=page.inner_text('aside')
++     assert page.inner_text('footer')==content
++     print(width,inline,many,auto,clicks,shift,'甲' in content,'乙' in content)
++ b.close()

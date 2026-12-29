@@ -1,31 +1,26 @@
-# 0001: Rust Core with Single-File Inlined WebAssembly
+# 0001 Rust 核心与内嵌 WASM
 
-- **Status**: Accepted
-- **Date**: 2026-12-24
-- **Deciders**: lovedebug
+- Status: Accepted
+- 适用范围：现行规则。
+- [架构](../ARCHITECTURE.md)
 
 ## Context
 
-Margin's long-term roadmap spans three deliverables: an Obsidian plugin (Desktop + Mobile), a standalone CLI (`margin-cli`), and future AI Agent workflows. Meanwhile, Obsidian's community plugin distribution expects only three release assets (`main.js`, `manifest.json`, `styles.css`), and mobile plugins (`isDesktopOnly: false`) cannot rely on Node.js `fs` or external binary downloads.
+桌面、移动端需要一致的 Markdown 行为，未来 CLI 也需要复用。插件运行时不能依赖 Node 或额外下载。
 
 ## Options Considered
 
-1. **Pure TypeScript inside Obsidian plugin**:
-   - *Pros*: Simplest initial setup.
-   - *Cons*: Tightly couples core logic to the Obsidian plugin; future CLI or Agent integration would require duplicating or rewriting Markdown/sync engines.
-2. **Rust Core + external `.wasm` file loaded via `fetch()` / `fs.readFile`**:
-   - *Pros*: Shared Rust core.
-   - *Cons*: Breaks Obsidian's 3-file release model (`main.js`, `manifest.json`, `styles.css`), fails or requires fragile path hacks on iOS/Android, and complicates BRAT / Community Store installation.
-3. **Rust Core (`margin-core`) + `margin-wasm` inlined into `main.js` via esbuild `binary` loader**:
-   - *Pros*: Strict separation of core engine from Obsidian host; zero external files or network requests; works identically on Desktop, iOS, and Android; tested end-to-end with both `cargo test` and Vitest.
-   - *Cons*: Slightly larger `main.js` (~393 KB) and requires Rust + `wasm-pack` in CI/dev environments.
+全 TypeScript 简化构建，但复用到 Rust CLI 的成本高。单独加载 WASM 简化打包，却引入路径、加载及发布问题。
 
 ## Decision
 
-Adopt **Option 3**: keep all Obsidian-independent Markdown, highlight, anchor, template, dedup, and sync logic in `crates/margin-core`, expose a JSON boundary via `bindings/margin-wasm`, and inline the compiled `.wasm` binary directly into `main.js` using esbuild (`loader: { '.wasm': 'binary' }`, `platform: 'browser'`).
+Rust 核心承担与宿主无关的解析、定位、模板、去重和同步计算。WASM 通过 JSON 与 TypeScript 宿主通信，构建时将二进制内嵌到 main.js。宿主负责 Obsidian、DOM 和文件 I/O。
 
 ## Consequences
 
-- **Positive**: `margin-core` is 100% portable to `margin-cli` in V2; single-file `main.js` satisfies Obsidian's mobile and store distribution model with zero Node built-ins (`require("obsidian")` only).
-- **Negative / Trade-offs**: Developers building from source need `rustup target add wasm32-unknown-unknown` and `wasm-pack`.
-- **Follow-up**: Keep `bindings/margin-wasm/Cargo.toml` pinned with `wasm-opt = false` in release metadata to avoid flaky external Binaryen downloads in CI.
+发布只需 main.js、manifest.json 和 styles.css。代价是 Rust 工具链、序列化和跨语言契约测试。组件更名见 [公共协议](0002-plugin-identity.md)。
+
+## 修订历史
+
+- 2026-12-24 · lovedebug 接受原决策，见[历史原文](history/e932974/0001-rust-core-inlined-wasm.md)。
+- 2026-12-29 · 保留跨端运行和发布约束。 [合并前工作稿](history/pre-merge.md)

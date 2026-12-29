@@ -31,7 +31,7 @@ interface EditorWithCm {
 }
 
 /**
- * Compact Obsidian-native capture popover (ADR 0005).
+ * Compact Obsidian-native capture popover (docs/specs/capture.md).
  * Triggered ONLY when:
  *   1. Right-clicking an existing highlight (`<mark>` in Reading View, `.cm-highlight` in Editing/Live Preview).
  *   2. Immediately after running the `Highlight selection` command.
