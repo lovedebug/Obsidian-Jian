@@ -1,0 +1,23 @@
+# 受保护的路径：凡是能影响检查结果的文件都要列入，包括还不存在的测试配置。
+# Rust 测试写在源码文件里，没法单独保护，只能靠 scripts/check 里的数量下限和人看。
+.agents/skills
+.claude/skills
+AGENTS.md
+CLAUDE.md
+.github/workflows
+.npmrc
+Cargo.toml
+bindings/jian-wasm/Cargo.toml
+crates/jian-core/Cargo.toml
+eslint.config.*
+package.json
+package-lock.json
+apps/obsidian-plugin/package.json
+apps/obsidian-plugin/tsconfig.json
+scripts
+tests
+vitest.config.*
+vitest.workspace.*
+
+# 允许新增，但修改和删除仍要人确认
++ tests/**/*.test.ts
