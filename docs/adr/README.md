@@ -13,8 +13,8 @@
 |[0003 原文定位与摘录快照](0003-source-anchoring.md)|Accepted · 扩展 Proposed|[定位规格](../specs/source-anchoring.md)|
 |[0004 摘录去重的范围与依据](0004-excerpt-dedup.md)|Accepted|[捕获规格 C2](../specs/capture.md)|
 |[0005 多文件写入与故障恢复](0005-write-consistency.md)|Accepted · 扩展 Proposed|[捕获规格 C3](../specs/capture.md) · [批注 AC-06](../specs/annotations.md)|
-|[0006 批注持久化与可重建索引](0006-annotation-storage.md)|Proposed|[批注规格 AC-05](../specs/annotations.md)|
-|[0007 选段、摘录与批注的身份及生命周期](0007-annotation-lifecycle.md)|Proposed|[批注规格](../specs/annotations.md)|
+|[0006 批注持久化与可重建索引](0006-annotation-storage.md)|存储方向已确认 · 细节 Proposed|[批注规格 AC-05](../specs/annotations.md)|
+|[0007 选段、摘录与批注的身份及生命周期](0007-annotation-lifecycle.md)|整处归属、可选摘录已确认 · 其余 Proposed|[批注规格](../specs/annotations.md)|
 
 ## 修订规则
 
@@ -29,3 +29,5 @@
 [原始记录](history/e932974/README.md) · [合并前工作稿](history/pre-merge.md)
 
 [内容迁移审计](history/audit.md)逐项列出取舍、现行依据及待确认的交互差异。
+
+2026-12-29 · [对照源码与批注讨论复核](../research/annotation-adr-review.md)。部分需求已确认不代表整份提案获批或已交付。

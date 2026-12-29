@@ -1,6 +1,6 @@
 # Jian (笺) — Architecture & Code Map
 
-Jian uses a strict **Rust Core + Inlined WebAssembly + TypeScript Obsidian Host** architecture so all Markdown parsing, highlighting, anchoring, templating, deduplication, and sync logic remains 100% independent of Obsidian and reusable across platforms.
+Jian uses a strict **Rust Core + Inlined WebAssembly + TypeScript Obsidian Host** architecture to keep Markdown planning portable. The host handles DOM matching and date-token expansion. The sync module extracts highlight records. It does not synchronize annotations.
 
 ## 1. High-Level Layers
 
@@ -71,7 +71,7 @@ Jian uses a strict **Rust Core + Inlined WebAssembly + TypeScript Obsidian Host*
 - `data/release-notes.ts` — Curated bilingual release notes synced with `manifest.json`.
 
 ### Build & Packaging
-- `apps/obsidian-plugin/esbuild.config.mjs` — Bundles `src/main.ts` + inlined `.wasm` into `apps/obsidian-plugin/main.js` and copies to root `main.js` (`format: cjs`, `platform: browser`, external `obsidian` only).
+- `apps/obsidian-plugin/esbuild.config.mjs` — Bundles `src/main.ts` + inlined `.wasm` into `apps/obsidian-plugin/main.js` and copies to root `main.js` (`format: cjs`, `platform: browser`, external list also includes Electron, CodeMirror and Lezer, while the shipped bundle may only require `obsidian`).
 - `scripts/sync-manifests.mjs` — Synchronizes `manifest.json`, `versions.json`, and `styles.css` from `apps/obsidian-plugin/` to repository root for Obsidian Community Store and BRAT compatibility.
 
 ### WASM rebuild constraints

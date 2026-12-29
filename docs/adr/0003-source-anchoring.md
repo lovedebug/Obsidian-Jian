@@ -36,13 +36,21 @@
 
 Agent recommendation: 沿用现行引文路线，独立保存快照和定位依据。可靠确认后可更新定位，不能确认就暂停关联。更新摘录需用户明确操作，编辑摘录不反写原文。 依据设计原则 1、5、7。
 
-审批结果：待定。
+已确认：原文改写时提示差异，保留摘录快照，用户主动选择后才更新。不得静默覆盖手改摘录。重新定位阈值与批量更新范围待评审。
 
 ### Consequences
 
 要保留旧快照和重绑入口。需明确何为可靠，不能只看唯一命中。此提案不改变旧链接格式。
 
+## 实现核对 · f90279a
+
+[默认设置](../../apps/obsidian-plugin/src/settings/types.ts) 与 [规划器](../../crates/jian-core/src/lib.rs) 在默认模板下生成混合链接。自定义模板可以省略 source_link，不能假定每份旧摘录都有定位信息。block-id 在首个涉及的块末复用或创建 ID。两种常规捕获都可能修改源文件。
+
+[Rust](../../crates/jian-core/src/anchor/mod.rs) 与 [阅读视图](../../apps/obsidian-plugin/src/services/excerpt-anchor.ts) 对唯一精确命中直接选择，多候选才按上下文消歧。标题跳转只表示附近位置。[重复句实验](../research/annotations-experiments.md) 已证实删除原句后可能误挂。跳转候选不能单独证明持久批注身份。尚无自动重绑或自动改写摘录功能。
+
 ## 修订历史
 
 - 2026-12-24 · lovedebug 接受原决策，见[历史原文](history/e932974/0002-text-quote-anchor-over-block-id.md)。
 - 2026-12-29 · 合并引文定位与快照提案。默认定位策略不变，快照更新策略待评审。 [合并前工作稿](history/pre-merge.md)
+- 2026-12-29 · 注明默认模板的条件、唯一命中风险与现行捕获的写源行为。
+- 2026-12-29 · 确认改写提示与按需更新，算法仍待评审。
