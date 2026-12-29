@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+# 用任务开始前（与主分支分叉时）的标准检查当前提交。
+# 用法：verify [--base <分支>] [目标名...]
+# 退出码：0 通过，1 失败，2 需要人确认，3 无法运行
+set -o pipefail
+
+die() { echo "无法运行：$1"; exit 3; }
+
+# 从 Git 钩子里运行时，这些变量会让临时克隆里的命令改到你的仓库；GIT_CONFIG* 是用户传入的配置，要保留
+unset $(git rev-parse --local-env-vars | grep -v '^GIT_CONFIG')
+unset GIT_LITERAL_PATHSPECS GIT_GLOB_PATHSPECS GIT_NOGLOB_PATHSPECS
+export GIT_OPTIONAL_LOCKS=0
+# macOS 默认不区分大小写：新增 Tests/x 会落进受保护的 tests/
+export GIT_ICASE_PATHSPECS=1
+
+goals_dir=.agents/skills/project-goals
+base=
+targets=()
+while [ $# -gt 0 ]; do
+  case $1 in
+    --base) [ -n "$2" ] || die "--base 后面要写分支名"; base=$2; shift 2 ;;
+    -*) die "不认识的选项 $1" ;;
+    *) targets+=("$1"); shift ;;
+  esac
+done
+
+root=$(git rev-parse --show-toplevel 2>/dev/null) && cd "$root" || die "当前目录不在 Git 仓库里"
+dirty=$(git status --porcelain --untracked-files=normal) || die "读取 Git 状态失败"
+[ -z "$dirty" ] || die "有未提交的改动，先提交到任务分支"
+head=$(git rev-parse -q --verify 'HEAD^{commit}') || die "仓库里还没有提交"
+
+# 只认分支：同名标签在 Git 里优先级更高，会冒充基线
+resolve() {
+  for ref in "refs/remotes/$1" "refs/heads/$1"; do
+    git rev-parse -q --verify "$ref^{commit}" >/dev/null && return
+  done
+  return 1
+}
+if [ -n "$base" ]; then
+  resolve "$base" || die "找不到分支 $base"
+else
+  for base in origin/HEAD origin/main origin/master main master ''; do
+    [ -n "$base" ] || die "找不到主分支，用 --base <分支> 写明"
+    resolve "$base" && break
+  done
+fi
+ref=$(git symbolic-ref -q "$ref" || echo "$ref")
+base=${ref#refs/*/}
+case $ref in refs/remotes/*) main=${base#*/} ;; *) main=$base ;; esac
+[ "$(git symbolic-ref -q --short HEAD)" != "$main" ] || die "当前在主分支 $main 上，先把改动提交到任务分支"
+fork=$(git merge-base "$head" "$ref") || die "当前提交和 $base 没有共同历史；浅克隆要先取完整历史"
+[ "$head" != "$fork" ] || die "当前分支没有新提交"
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/verify.XXXXXX") && work=$(cd "$work" && pwd) || die "无法创建临时目录"
+broken() { die "准备临时副本失败，见 $work/git.log"; }
+
+# 副本准备在临时目录，因为有些沙箱不允许写仓库的 .git；用户的全局钩子不该在副本里运行
+copy() {
+  git clone -q --shared --no-checkout -c core.hooksPath=/dev/null "$root" "$work/$1" &&
+    git -C "$work/$1" -c advice.detachedHead=false checkout -q "$head"
+} 2>>"$work/git.log"
+copy new && cd "$work/new" || broken
+# macOS 会把 teſts/x 写进 tests/，而 Git 认为它们是两个目录
+stray=$(git ls-files --others) || broken
+[ -z "$stray" ] || die "有文件名在这台电脑上会落到别的目录：$stray"
+
+git rev-parse -q --verify "$fork:$goals_dir/protected.txt" >/dev/null ||
+  die "基线里没有 $goals_dir/protected.txt，这个项目还没有接入"
+git show "$fork:$goals_dir/protected.txt" >"$work/protected" 2>>"$work/git.log" || broken
+empty=$(git hash-object -t tree /dev/null) || broken
+
+protected=("$goals_dir") allowed=() not_allowed=() warnings=
+# Git 看不到目录链接里的受保护文件，所以新增或改动的目录链接一律要人确认
+git diff-tree -r -z --no-renames --name-only "$fork" "$head" >"$work/paths" 2>>"$work/git.log" || broken
+while IFS= read -r -d '' path; do
+  [ ! -L "$path" ] || [ ! -d "$path" ] || protected+=(":(literal)$path")
+done <"$work/paths"
+while IFS= read -r line || [ -n "$line" ]; do
+  line=${line%"${line##*[![:space:]]}"}
+  case $line in
+    '' | '#'*) continue ;;
+    :*) die "protected.txt 不支持以冒号开头的写法：$line" ;;
+    +*)
+      glob=${line#+}
+      glob=${glob#"${glob%%[![:space:]]*}"}
+      [ -n "$glob" ] || die "protected.txt 里有一行 + 后面没有路径"
+      spec=":(glob)$glob"
+      allowed+=("$spec")
+      not_allowed+=(":(exclude,glob)$glob")
+      ;;
+    *) spec=$line ;;
+  esac
+  protected+=("$spec")
+  # 判断变化、查找匹配、拼旧标准都用 diff-tree：ls-files 对 app/[id]/ 这类路径的匹配规则不同
+  found=$(git diff-tree -r --name-only "$empty" "$fork" -- "$spec" 2>>"$work/git.log") || broken
+  [ -n "$found" ] || warnings+="警告：protected.txt 里的 \"${line}\" 在基线里没有匹配到文件"$'\n'
+done <"$work/protected"
+
+changes() { git -c core.quotepath=false diff-tree -r --no-renames --name-status "$@" 2>>"$work/git.log"; }
+edited=$(changes --diff-filter=a "$fork" "$head" -- "${protected[@]}") || broken
+added=$(changes --diff-filter=A "$fork" "$head" -- "${protected[@]}" "${not_allowed[@]}") || broken
+new_tests=
+if [ ${#allowed[@]} -gt 0 ]; then
+  new_tests=$(changes --diff-filter=A "$fork" "$head" -- "${allowed[@]}") || broken
+fi
+changed=$edited${edited:+${added:+$'\n'}}$added
+
+indent() { LC_ALL=C sed 's/^/  /'; }
+echo "提交：${head:0:10}，基线：${base}（${fork:0:10}）"
+if [ ${#targets[@]} -gt 0 ]; then
+  printf '目标：必须保持'
+  printf '、%s' "${targets[@]}"
+  echo
+else
+  echo "目标：必须保持（没有检查任何改进目标）"
+fi
+behind=$(git -C "$root" rev-list --count "$head..$ref") || broken
+[ "$behind" = 0 ] || echo "提示：${base} 比基线多 ${behind} 个提交，合并前请先合入再检查"
+printf %s "$warnings"
+[ -z "$new_tests" ] || { echo "新增的受保护文件（已允许）："; echo "$new_tests" | indent; }
+[ -z "$changed" ] || { echo "标准有变化："; echo "$changed" | indent; }
+
+# 关闭标准输入：check 读输入时会卡住，用管道运行 verify 时还会吃掉脚本的后半段
+check() { (unset GIT_ICASE_PATHSPECS && cd "$work/$1" && "./$goals_dir/scripts/check" "${targets[@]}") </dev/null >"$work/$1.log" 2>&1; }
+fail() {
+  echo "失败：$1最后几行："
+  tail -n 5 "$work/$2.log" | indent
+  echo "日志：$work/$2.log"
+  exit 1
+}
+
+check new || fail "当前提交没有通过检查。" new
+if [ -z "$changed$new_tests" ]; then
+  echo "通过"
+  exit 0
+fi
+
+# 旧标准检查新代码：受保护的文件取自基线，其余取自当前提交
+copy old && cd "$work/old" || broken
+git diff-tree -r -z --no-renames "$head" "$fork" -- "${protected[@]}" 2>>"$work/git.log" |
+  while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
+    read -r _ mode _ blob _ <<<"$meta"
+    printf '%s %s\t%s\0' "$mode" "$blob" "$path"
+  done | git update-index -z --index-info 2>>"$work/git.log" || broken
+tree=$(git write-tree 2>>"$work/git.log") &&
+  git read-tree "$head" 2>>"$work/git.log" &&
+  git read-tree -u --reset "$tree" 2>>"$work/git.log" || broken
+
+if check old; then old=通过; else old=没通过; fi
+if [ -n "$changed" ]; then
+  echo "需要人确认：当前提交通过了检查，但标准被改过。用任务开始前的标准检查：${old}"
+  echo "日志：$work/old.log"
+  exit 2
+fi
+[ $old = 通过 ] || fail "当前提交通过了检查，但用任务开始前的标准检查没有通过。" old
+echo "通过"

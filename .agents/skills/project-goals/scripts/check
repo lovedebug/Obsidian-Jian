@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# 由 verify 在项目根目录运行，参数是目标名。全部通过返回 0，其他情况返回非 0。
+set -euo pipefail
+
+[ $# -eq 0 ] || { echo "不认识的目标：$*"; exit 1; }
+
+# 测试数量的下限，防止测试被悄悄删掉；新增测试后可以提议调高
+min_rust=21
+min_ts=12
+
+# 不能共用编译缓存：Cargo 会把另一份代码的结果当成这一份的，误报通过
+export CARGO_TARGET_DIR=$PWD/target
+
+npm ci --prefer-offline --no-audit --no-fund --loglevel=error
+
+rust=$(cargo test --workspace --locked 2>&1) || { echo "$rust"; exit 1; }
+passed=$(awk '/^test result:/ { p += $4; i += $8 } END { print p+0, i+0 }' <<<"$rust")
+echo "Rust 测试：通过 ${passed% *}，跳过 ${passed#* }"
+[ "${passed% *}" -ge $min_rust ] && [ "${passed#* }" -eq 0 ] || { echo "Rust 测试少于 $min_rust 个，或有测试被跳过"; exit 1; }
+
+npm run -s typecheck
+npm run -s lint
+
+# 先用提交里的 WASM 测试，因为发布时用的就是它
+NO_COLOR=1 npx --no-install vitest run --reporter=json --outputFile=vitest-result.json >/dev/null || { cat vitest-result.json; exit 1; }
+node -e '
+  const r = JSON.parse(require("fs").readFileSync("vitest-result.json"));
+  const skipped = r.numPendingTests + r.numTodoTests;
+  console.log(`TypeScript 测试：通过 ${r.numPassedTests}，跳过 ${skipped}`);
+  process.exit(r.numPassedTests >= Number(process.argv[1]) && skipped === 0 ? 0 : 1);
+' $min_ts || { echo "TypeScript 测试少于 $min_ts 个，或有测试被跳过"; exit 1; }
+
+npm run -s build
+git diff --exit-code -- manifest.json versions.json styles.css apps/obsidian-plugin/versions.json || { echo "根目录的清单或样式没有同步"; exit 1; }
+if grep -oE 'require\("[^"]+"\)' main.js | grep -v '"obsidian"'; then echo "main.js 依赖了 obsidian 以外的模块"; exit 1; fi
+if grep -oE '\b(fetch|requestUrl|XMLHttpRequest|WebSocket|sendBeacon)\(' main.js; then echo "main.js 里有联网调用"; exit 1; fi
+
+# 不用 wasm-pack：它要写用户缓存目录，Codex 沙箱不允许；完整构建由 CI 负责
+cargo build --quiet --release --locked --target wasm32-unknown-unknown -p jian-wasm
+echo "Rust 能编译成 WASM"
