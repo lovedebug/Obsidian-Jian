@@ -36,3 +36,11 @@
 验证同名不同目录、同属性标题、同文不同位置、长句包含短句、目录移动、离线改名、同路径新建、旧链接和自定义模板无路径。记录误判重复、误关联、找不到及需手动确认的数量。必须保留同一来源同一位置重复操作的幂等性，不能因不同文件同名就合并。无法唯一确认的旧摘录单列，不静默重绑。
 
 [官方类型声明](https://github.com/obsidianmd/obsidian-api/blob/3dd534d82a0bba0cc383657c95d83fa351646d72/obsidian.d.ts) 中 editor-change（1.1.1）在用户或程序变更应用后触发，Vault 的 modify 和 rename（0.9.7）可补充文件变化。事件不承诺提供修改者或编辑前正文。当前 Jian 的 editor-change 只服务浮层，差异提醒仍属设计。
+
+## 2026-12-30 评审收口补充
+
+经对照 `main` 与全量 ADR 深度评审，维护者已拍板三项收口修改，替代上表 2026-12-29 的临时目录设定（现行依据见 [ADR-0002](../adr/0002-plugin-identity.md)、[ADR-0006](../adr/0006-annotation-storage.md)、[ADR-0007](../adr/0007-annotation-lifecycle.md) 与 [批注规格](../specs/annotations.md)）：
+
+1. **关联载体（方案 1C）**：批注文件持久化选段与已关联摘录反向表，同时 `obsidian://jian` 协议正式纳入 `sid`（选段 ID）与 `eid`（摘录 ID）标准参数，兼顾零视觉噪音、精准回跳与离线改名自愈。
+2. **扁平命名与两条硬规则（方案 2A）**：单层存放 `<清洗后的源笔记名>--<6位短标识>.jian.md`（frontmatter 存完整 `source_path` 与协议头），避免可见目录下污染全库最短路径双链；禁止对批注目录内或 `*.jian.md` 文件执行高亮捕获/批注或选为目标笔记；迁移与重建仅处理带协议头的 `*.jian.md`。
+3. **废止隐藏目录**：禁止使用 `.` 开头的隐藏目录（原 `.annotations/` 废止），默认按需创建可见目录 `Annotations/`，使 Obsidian Sync、iCloud 与 Git 开箱同步并统一走标准 `Vault` 与 `FileManager.trashFile` API。
