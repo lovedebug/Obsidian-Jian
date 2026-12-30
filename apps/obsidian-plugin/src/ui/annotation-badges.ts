@@ -7,9 +7,11 @@ export interface BadgeClickHandler {
   (sourcePath: string, sid: string): void;
 }
 
+const boundScrollers = new WeakSet<HTMLElement>();
+
 /**
- * Reading View post-processor that injects inline micro-badges after annotated `<mark>`
- * spans (in source notes) and after `obsidian://jian?...sid=...` links (in excerpt notes).
+ * Reading View post-processor that injects Style A superscript micro-badges after
+ * annotated `<mark>` spans (source notes) and `obsidian://jian?...sid=...` links (excerpt notes).
  */
 export function createReadingAnnotationPostProcessor(
   index: AnnotationIndex,
@@ -66,9 +68,9 @@ export function createReadingAnnotationPostProcessor(
 }
 
 /**
- * Zero-external-dependency Editing / Live Preview badge decorator.
- * Renders non-editable micro-badges next to `.cm-highlight` spans without importing
- * `@codemirror/*` (keeping `main.js` strictly dependent on `obsidian` only).
+ * Editing / Live Preview overlay badge decorator (Style A).
+ * Renders superscript micro-badges in a dedicated `.jian-ann-overlay` layer inside `.cm-scroller`
+ * (strictly OUTSIDE `.cm-content`) so CodeMirror 6 never strips icons or turns counts into text.
  */
 export function refreshEditorAnnotationBadges(
   view: MarkdownView | null,
@@ -77,37 +79,69 @@ export function refreshEditorAnnotationBadges(
 ): void {
   if (!view || !view.file || view.getMode() !== 'source') return;
 
+  const scroller = view.containerEl.querySelector<HTMLElement>('.cm-scroller');
   const contentRoot = view.containerEl.querySelector<HTMLElement>('.cm-content');
-  if (!contentRoot) return;
+  if (!scroller || !contentRoot) return;
 
-  // Clear stale badges before re-decorating
-  for (const old of Array.from(contentRoot.querySelectorAll('.jian-ann-badge-editor'))) {
-    old.remove();
+  // Bind a single rAF-throttled scroll listener per scroller to keep virtualized badges aligned
+  if (!boundScrollers.has(scroller)) {
+    boundScrollers.add(scroller);
+    let rafId = 0;
+    scroller.addEventListener(
+      'scroll',
+      () => {
+        if (rafId) return;
+        const win = scroller.ownerDocument.defaultView;
+        if (win) {
+          rafId = win.requestAnimationFrame(() => {
+            rafId = 0;
+            refreshEditorAnnotationBadges(view, index, onClick);
+          });
+        }
+      },
+      { passive: true },
+    );
   }
+
+  let overlay = scroller.querySelector<HTMLElement>(':scope > .jian-ann-overlay');
+  if (!overlay) {
+    overlay = scroller.ownerDocument.createElement('div');
+    overlay.className = 'jian-ann-overlay';
+    scroller.appendChild(overlay);
+  }
+  overlay.replaceChildren();
 
   const sourcePath = view.file.path;
   const doc = index.getBySourcePath(sourcePath);
   if (!doc || doc.groups.length === 0) return;
 
+  const scrollerRect = scroller.getBoundingClientRect();
   const highlights = Array.from(contentRoot.querySelectorAll<HTMLElement>('.cm-highlight'));
-  const placedSids = new Set<string>();
+
+  // Group contiguous `.cm-highlight` spans belonging to the same SelectionGroup
+  // and place one Style A superscript badge at the end of the last visible span.
+  const lastHighlightBySid = new Map<string, { el: HTMLElement; count: number }>();
 
   for (const hl of highlights) {
     const text = normalizeInlineText(hl.textContent ?? '');
     if (!text) continue;
     const matched = doc.groups.find(
-      (g) =>
-        !placedSids.has(g.sid) &&
-        g.notes.length > 0 &&
-        normalizeInlineText(g.exact).includes(text),
+      (g) => g.notes.length > 0 && normalizeInlineText(g.exact).includes(text),
     );
     if (!matched) continue;
+    lastHighlightBySid.set(matched.sid, { el: hl, count: matched.notes.length });
+  }
 
-    placedSids.add(matched.sid);
-    const badge = createDomBadge(matched.notes.length, sourcePath, matched.sid, onClick);
-    badge.classList.add('jian-ann-badge-editor');
-    badge.setAttribute('contenteditable', 'false');
-    hl.insertAdjacentElement('afterend', badge);
+  for (const [sid, { el: hl, count }] of lastHighlightBySid.entries()) {
+    const hlRect = hl.getBoundingClientRect();
+    const x = Math.round(hlRect.right - scrollerRect.left + scroller.scrollLeft + 2);
+    const y = Math.round(hlRect.top - scrollerRect.top + scroller.scrollTop - 6);
+
+    const badge = createDomBadge(count, sourcePath, sid, onClick);
+    badge.classList.add('jian-ann-badge-overlay');
+    badge.style.setProperty('--jian-badge-x', `${x}px`);
+    badge.style.setProperty('--jian-badge-y', `${y}px`);
+    overlay.appendChild(badge);
   }
 }
 
@@ -122,6 +156,7 @@ function createDomBadge(
   badge.setAttribute('role', 'button');
   badge.setAttribute('tabindex', '0');
   badge.setAttribute('aria-label', `${count}`);
+  badge.setAttribute('title', `${count}`);
   const iconEl = document.createElement('span');
   iconEl.className = 'jian-ann-badge-icon';
   setIcon(iconEl, 'message-square');

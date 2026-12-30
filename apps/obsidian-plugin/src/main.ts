@@ -14,7 +14,11 @@ import { AnnotationWriteService } from './services/annotation-write-service';
 import { clearReadingViewHighlight } from './services/excerpt-anchor';
 import { t } from './services/i18n';
 import { handleJianProtocolUri } from './services/protocol-service';
-import { ensureWasmReady, validateAnnotationPathWasm } from './services/wasm-bridge';
+import {
+  SelectionGroup,
+  ensureWasmReady,
+  validateAnnotationPathWasm,
+} from './services/wasm-bridge';
 import { MarginSettingTab, openHotkeysForJian } from './settings/settings-tab';
 import { DEFAULT_SETTINGS, MarginSettings } from './settings/types';
 import {
@@ -27,7 +31,10 @@ import {
   JIAN_ANNOTATIONS_VIEW_TYPE,
   JianAnnotationSideView,
 } from './ui/annotation-view';
-import { HighlightPopoverController } from './ui/highlight-popover';
+import {
+  HighlightPopoverController,
+  PopoverCaptureTarget,
+} from './ui/highlight-popover';
 import { registerJianIcons } from './ui/icons';
 import { ReleaseNotesModal } from './ui/release-notes-modal';
 
@@ -93,6 +100,16 @@ export default class JianPlugin extends Plugin {
             () => this.refreshAnnotationViews(),
           );
         },
+        onViewAnnotations: async (view, target) => {
+          const path = view.file?.path;
+          if (!path) return;
+          const matched = this.findGroupForPopoverTarget(view, target);
+          if (Platform.isMobile) {
+            new AnnotationSheetModal(viewDeps, path, matched?.sid).open();
+          } else {
+            await this.activateAnnotationsSideView(path, matched?.sid);
+          }
+        },
         onRemoveHighlight: async (view, target) => {
           await removeHighlightForView(
             this.app,
@@ -103,11 +120,9 @@ export default class JianPlugin extends Plugin {
             () => this.refreshAnnotationViews(),
           );
         },
-        getAnnotationCount: (view) => {
-          const path = view.file?.path;
-          if (!path) return 0;
-          const doc = this.annotationIndex.getBySourcePath(path);
-          return doc ? doc.groups.reduce((acc, g) => acc + g.notes.length, 0) : 0;
+        getAnnotationCount: (view, target) => {
+          const matched = this.findGroupForPopoverTarget(view, target);
+          return matched ? matched.notes.length : 0;
         },
       },
     );
@@ -293,6 +308,44 @@ export default class JianPlugin extends Plugin {
     new ReleaseNotesModal(this.app, this.manifest.version, () => {
       openHotkeysForJian(this.app);
     }).open();
+  }
+
+  private findGroupForPopoverTarget(
+    view: MarkdownView,
+    target: PopoverCaptureTarget,
+  ): SelectionGroup | null {
+    const path = view.file?.path;
+    if (!path) return null;
+    const doc = this.annotationIndex.getBySourcePath(path);
+    if (!doc || doc.groups.length === 0) return null;
+
+    let selectedSnippet = '';
+    if (target.explicitDomRange) {
+      selectedSnippet = target.explicitDomRange.toString();
+    } else if (view.getMode() === 'source') {
+      const text = view.editor.getValue();
+      const range = target.explicitUtf16Range;
+      if (range && range.end > range.start) {
+        selectedSnippet = text.slice(range.start, range.end);
+      } else {
+        const pos = range ? range.start : view.editor.posToOffset(view.editor.getCursor());
+        const open = text.lastIndexOf('==', pos);
+        const close = text.indexOf('==', Math.max(pos, open + 2));
+        if (open !== -1 && close !== -1 && open <= pos && pos <= close + 2) {
+          selectedSnippet = text.slice(open + 2, close);
+        }
+      }
+    }
+
+    const norm = selectedSnippet.replace(/==/g, '').replace(/\s+/g, ' ').trim();
+    if (!norm) return null;
+
+    return (
+      doc.groups.find((g) => {
+        const gNorm = g.exact.replace(/\s+/g, ' ').trim();
+        return gNorm === norm || gNorm.includes(norm) || norm.includes(gNorm);
+      }) ?? null
+    );
   }
 
   private async activateAnnotationsSideView(

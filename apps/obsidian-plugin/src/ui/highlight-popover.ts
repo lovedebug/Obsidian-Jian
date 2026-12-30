@@ -32,6 +32,7 @@ interface EditorWithCm {
 
 export interface PopoverAnnotationCallbacks {
   onAnnotate: (view: MarkdownView, target: PopoverCaptureTarget) => Promise<void>;
+  onViewAnnotations?: (view: MarkdownView, target: PopoverCaptureTarget) => Promise<void>;
   onRemoveHighlight: (view: MarkdownView, target: PopoverCaptureTarget) => Promise<void>;
   getAnnotationCount?: (view: MarkdownView, target: PopoverCaptureTarget) => number;
 }
@@ -442,7 +443,11 @@ export class HighlightPopoverController {
             : t('popover.addAnnotation'),
       });
       this.wireMenuItem(annBtn, async () => {
-        await this.annotationCallbacks!.onAnnotate(view, target);
+        if (count > 0 && this.annotationCallbacks!.onViewAnnotations) {
+          await this.annotationCallbacks!.onViewAnnotations(view, target);
+        } else {
+          await this.annotationCallbacks!.onAnnotate(view, target);
+        }
       });
 
       const removeBtn = annRow.createDiv({

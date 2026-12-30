@@ -85,9 +85,10 @@ describe('annotations phase 1 (real WASM)', () => {
     expect(doc.groups[0].notes[0].id).toMatch(/^n-\d{6}-[0-9a-z]{5}$/);
 
     const serialized = await serializeAnnotationDocWasm(doc);
-    expect(serialized).toContain('# 批注 · [[阅读/深度工作|深度工作]]');
-    expect(serialized).toContain('## 深度工作需要刻意练习。');
-    expect(serialized).toContain('\\u002d\\u002d>');
+    expect(serialized).not.toContain('<!--');
+    expect(serialized).toContain('# [[阅读/深度工作|深度工作]]');
+    expect(serialized).toContain(`## ${doc.groups[0].sid}`);
+    expect(serialized).toContain('> — [↗ 定位原文](<obsidian://jian?');
 
     const parsed = await parseAnnotationDocWasm(serialized);
     expect(parsed).toEqual(doc);

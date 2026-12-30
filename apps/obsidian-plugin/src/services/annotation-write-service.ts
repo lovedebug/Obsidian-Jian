@@ -20,6 +20,7 @@ import {
   mergeExcerptScopedSync,
   parseAnnotationDocSync,
   patchLegacyExcerptUriSync,
+  relocateAnnotationGroupWasm,
   resolveAnnotationSelectionWasm,
   serializeAnnotationDocSync,
   validateAnnotationPathWasm,
@@ -182,6 +183,22 @@ export class AnnotationWriteService {
 
     const tier: 1 | 2 | 3 = params.excerptTarget ? 3 : sourceEdits.length > 0 ? 2 : 1;
 
+    // Determine document-order insertion anchor when creating a brand-new SelectionGroup
+    let insertBeforeSid: string | undefined;
+    if (resolution.action === 'create_new_group' && existingGroups.length > 0) {
+      const targetOffset = Math.min(params.selectionStartUtf16, params.selectionEndUtf16);
+      for (const g of existingGroups) {
+        const loc = await relocateAnnotationGroupWasm(params.sourceMarkdown, g);
+        if (
+          (loc.status === 'exact_match' || loc.status === 'rewritten_in_highlight') &&
+          loc.range.start_utf16 > targetOffset
+        ) {
+          insertBeforeSid = g.sid;
+          break;
+        }
+      }
+    }
+
     // 3. Step 1 of write order: persist annotation file FIRST so user's thought is never lost
     const existingFiles = this.index.getFilesForSource(params.sourceFile.path);
     let annotationFilePath: string;
@@ -211,7 +228,16 @@ export class AnnotationWriteService {
           existingAbstract,
           (latestOnDisk) => {
             const doc = parseAnnotationDocSync(latestOnDisk);
-            upsertGroupAndNote(doc, sid, exact, prefix, suffix, newNote, newExcerptRef);
+            upsertGroupAndNote(
+              doc,
+              sid,
+              exact,
+              prefix,
+              suffix,
+              newNote,
+              newExcerptRef,
+              insertBeforeSid,
+            );
             return serializeAnnotationDocSync(doc);
           },
         );
@@ -225,7 +251,16 @@ export class AnnotationWriteService {
           source_title: params.sourceTitle,
           groups: [],
         };
-        upsertGroupAndNote(freshDoc, sid, exact, prefix, suffix, newNote, newExcerptRef);
+        upsertGroupAndNote(
+          freshDoc,
+          sid,
+          exact,
+          prefix,
+          suffix,
+          newNote,
+          newExcerptRef,
+          insertBeforeSid,
+        );
         updatedAnnotationContent = serializeAnnotationDocSync(freshDoc);
         this.markSelfWrite(annotationFilePath);
         await this.app.vault.create(annotationFilePath, updatedAnnotationContent);
@@ -525,6 +560,7 @@ function upsertGroupAndNote(
   suffix: string,
   note: AnnotationNote,
   excerptRef?: ExcerptRef,
+  insertBeforeSid?: string,
 ): void {
   let group = doc.groups.find((g) => g.sid === sid);
   if (!group) {
@@ -538,7 +574,14 @@ function upsertGroupAndNote(
       archived: false,
       notes: [],
     };
-    doc.groups.push(group);
+    const insertIdx = insertBeforeSid
+      ? doc.groups.findIndex((g) => g.sid === insertBeforeSid)
+      : -1;
+    if (insertIdx >= 0) {
+      doc.groups.splice(insertIdx, 0, group);
+    } else {
+      doc.groups.push(group);
+    }
   } else {
     // Update anchor if partial overlap expanded it
     group.exact = exact;
