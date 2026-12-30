@@ -34,8 +34,6 @@ source_path: 阅读/深度工作.md
 source_tag: k7m2
 ---
 
-# [[阅读/深度工作|深度工作]]
-
 ## s-261230-k7m2a
 > 深度工作需要刻意练习
 > — [↗ 定位原文](<obsidian://jian?file=%E9%98%85%E8%AF%BB%2F%E6%B7%B1%E5%BA%A6%E5%B7%A5%E4%BD%9C.md&sid=s-261230-k7m2a&quote=...>)

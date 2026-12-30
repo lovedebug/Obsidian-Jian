@@ -167,13 +167,6 @@ pub fn serialize_annotation_document(
         }
     }
 
-    let title = if doc.source_title.trim().is_empty() {
-        default_source_title(&norm_source_path)
-    } else {
-        doc.source_title.trim().to_string()
-    };
-    let link_target = strip_md_extension(&norm_source_path);
-
     let mut out = String::new();
     out.push_str("---\n");
     out.push_str(&format!("jian_annotation_version: {}\n", doc.version));
@@ -182,8 +175,7 @@ pub fn serialize_annotation_document(
         yaml_scalar(&norm_source_path)
     ));
     out.push_str(&format!("source_tag: {}\n", doc.source_tag));
-    out.push_str("---\n\n");
-    out.push_str(&format!("# [[{link_target}|{title}]]\n"));
+    out.push_str("---\n");
 
     for group in &doc.groups {
         out.push('\n');
@@ -1007,7 +999,7 @@ mod tests {
         let serialized = serialize_annotation_document(&doc).unwrap();
         // Zero HTML comments in Live Preview!
         assert!(!serialized.contains("<!--"));
-        assert!(serialized.contains("# [[阅读/深度工作|深度工作]]"));
+        assert!(!serialized.contains("# [["));
         assert!(serialized.contains("## s-261230-k7m2a"));
         assert!(serialized.contains("> — [↗ 定位原文](<obsidian://jian?"));
         assert!(serialized.contains("1. 第一段想法。 · [2026-12-30 10:15](<obsidian://jian?note=n-261230-3q8vn"));

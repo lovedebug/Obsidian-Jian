@@ -86,7 +86,7 @@ describe('annotations phase 1 (real WASM)', () => {
 
     const serialized = await serializeAnnotationDocWasm(doc);
     expect(serialized).not.toContain('<!--');
-    expect(serialized).toContain('# [[阅读/深度工作|深度工作]]');
+    expect(serialized).not.toContain('# [[');
     expect(serialized).toContain(`## ${doc.groups[0].sid}`);
     expect(serialized).toContain('> — [↗ 定位原文](<obsidian://jian?');
 
