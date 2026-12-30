@@ -1,7 +1,9 @@
 import { MarkdownPostProcessor, MarkdownView, setIcon } from 'obsidian';
 
 import { AnnotationIndex } from '../services/annotation-index';
+import { t } from '../services/i18n';
 import { parseJianUriWasm } from '../services/wasm-bridge';
+import { AnnotationBadgeStyle } from '../settings/types';
 
 export interface BadgeClickHandler {
   (sourcePath: string, sid: string): void;
@@ -19,12 +21,13 @@ export function consumeLastClickedBadgeRect(): DOMRect | null {
 const boundScrollers = new WeakSet<HTMLElement>();
 
 /**
- * Reading View post-processor that injects Style A superscript micro-badges after
+ * Reading View post-processor that injects annotation badges after
  * annotated `<mark>` spans (source notes) and `obsidian://jian?...sid=...` links (excerpt notes).
  */
 export function createReadingAnnotationPostProcessor(
   index: AnnotationIndex,
   onClick: BadgeClickHandler,
+  getBadgeStyle: () => AnnotationBadgeStyle = () => 'pill',
 ): MarkdownPostProcessor {
   return (el, ctx) => {
     const sourcePath = ctx.sourcePath;
@@ -42,7 +45,13 @@ export function createReadingAnnotationPostProcessor(
           (g) => g.notes.length > 0 && normalizeInlineText(g.exact).includes(text),
         );
         if (matched) {
-          const badge = createDomBadge(matched.notes.length, sourcePath, matched.sid, onClick);
+          const badge = createDomBadge(
+            matched.notes.length,
+            sourcePath,
+            matched.sid,
+            onClick,
+            getBadgeStyle(),
+          );
           mark.insertAdjacentElement('afterend', badge);
         }
       }
@@ -69,7 +78,13 @@ export function createReadingAnnotationPostProcessor(
         if (!targetSid) return;
         const group = index.getGroupBySid(targetSource, targetSid);
         if (!group || group.notes.length === 0) return;
-        const badge = createDomBadge(group.notes.length, targetSource, targetSid, onClick);
+        const badge = createDomBadge(
+          group.notes.length,
+          targetSource,
+          targetSid,
+          onClick,
+          getBadgeStyle(),
+        );
         link.insertAdjacentElement('afterend', badge);
       });
     }
@@ -77,14 +92,15 @@ export function createReadingAnnotationPostProcessor(
 }
 
 /**
- * Editing / Live Preview overlay badge decorator (Style A).
- * Renders superscript micro-badges in a dedicated `.jian-ann-overlay` layer inside `.cm-scroller`
+ * Editing / Live Preview overlay badge decorator.
+ * Renders annotation badges in a dedicated `.jian-ann-overlay` layer inside `.cm-scroller`
  * (strictly OUTSIDE `.cm-content`) so CodeMirror 6 never strips icons or turns counts into text.
  */
 export function refreshEditorAnnotationBadges(
   view: MarkdownView | null,
   index: AnnotationIndex,
   onClick: BadgeClickHandler,
+  getBadgeStyle: () => AnnotationBadgeStyle = () => 'pill',
 ): void {
   if (!view || !view.file || view.getMode() !== 'source') return;
 
@@ -104,7 +120,7 @@ export function refreshEditorAnnotationBadges(
         if (win) {
           rafId = win.requestAnimationFrame(() => {
             rafId = 0;
-            refreshEditorAnnotationBadges(view, index, onClick);
+            refreshEditorAnnotationBadges(view, index, onClick, getBadgeStyle);
           });
         }
       },
@@ -123,6 +139,7 @@ export function refreshEditorAnnotationBadges(
   const sourcePath = view.file.path;
   const doc = index.getBySourcePath(sourcePath);
   const scrollerRect = scroller.getBoundingClientRect();
+  const badgeStyle = getBadgeStyle();
 
   // 1. Source note: group contiguous `.cm-highlight` spans belonging to the same SelectionGroup
   if (doc && doc.groups.length > 0) {
@@ -140,11 +157,21 @@ export function refreshEditorAnnotationBadges(
     }
 
     for (const [sid, { el: hl, count }] of lastHighlightBySid.entries()) {
-      appendOverlayBadge(overlay, scroller, scrollerRect, hl, count, sourcePath, sid, onClick);
+      appendOverlayBadge(
+        overlay,
+        scroller,
+        scrollerRect,
+        hl,
+        count,
+        sourcePath,
+        sid,
+        onClick,
+        badgeStyle,
+      );
     }
   }
 
-  // 2. Excerpt note (Daily Note / target note): render Style A badges beside `obsidian://jian?` links.
+  // 2. Excerpt note (Daily Note / target note): render annotation badges beside `obsidian://jian?` links.
   // In Obsidian Live Preview, CM6 often renders Markdown links as `<span class="cm-link">` without
   // an `href` attribute, so we scan the editor Markdown + `cm.coordsAtPos` first and fall back to DOM.
   const editorWithCm = view.editor as unknown as
@@ -176,6 +203,7 @@ export function refreshEditorAnnotationBadges(
         resolved.sourcePath,
         resolved.sid,
         onClick,
+        badgeStyle,
       );
       badge.classList.add('jian-ann-badge-overlay');
       badge.style.setProperty('--jian-badge-x', `${x}px`);
@@ -204,6 +232,7 @@ export function refreshEditorAnnotationBadges(
         resolved.sourcePath,
         resolved.sid,
         onClick,
+        badgeStyle,
       );
     }
 
@@ -225,6 +254,7 @@ export function refreshEditorAnnotationBadges(
         resolved.sourcePath,
         resolved.sid,
         onClick,
+        badgeStyle,
       );
     }
   }
@@ -239,12 +269,13 @@ function appendOverlayBadge(
   sourcePath: string,
   sid: string,
   onClick: BadgeClickHandler,
+  badgeStyle: AnnotationBadgeStyle,
 ): void {
   const rect = anchorEl.getBoundingClientRect();
   const x = Math.round(rect.right - scrollerRect.left + scroller.scrollLeft + 5);
   const y = Math.round(rect.top - scrollerRect.top + scroller.scrollTop + 1);
 
-  const badge = createDomBadge(count, sourcePath, sid, onClick);
+  const badge = createDomBadge(count, sourcePath, sid, onClick, badgeStyle);
   badge.classList.add('jian-ann-badge-overlay');
   badge.style.setProperty('--jian-badge-x', `${x}px`);
   badge.style.setProperty('--jian-badge-y', `${y}px`);
@@ -275,26 +306,56 @@ function resolveExcerptBadgeTarget(
   return { sourcePath: targetSource, sid: targetSid, count: group.notes.length };
 }
 
+/**
+ * Builds the visual DOM element for an annotation count badge in the chosen style.
+ * Shared between live note badges and the Settings live preview card.
+ */
+export function createBadgeElement(
+  count: number,
+  badgeStyle: AnnotationBadgeStyle = 'pill',
+): HTMLElement {
+  const badge = document.createElement('span');
+  badge.className = `jian-ann-badge jian-ann-badge--${badgeStyle}`;
+  badge.setAttribute('aria-label', t('badge.textCount', { count: String(count) }));
+  badge.setAttribute('title', t('badge.textCount', { count: String(count) }));
+
+  if (badgeStyle === 'dot') {
+    const countEl = document.createElement('span');
+    countEl.className = 'jian-ann-badge-count';
+    countEl.textContent = String(count);
+    badge.appendChild(countEl);
+  } else if (badgeStyle === 'text') {
+    const sepEl = document.createElement('span');
+    sepEl.className = 'jian-ann-badge-sep';
+    sepEl.textContent = '·';
+    badge.appendChild(sepEl);
+    const labelEl = document.createElement('span');
+    labelEl.className = 'jian-ann-badge-text-label';
+    labelEl.textContent = t('badge.textCount', { count: String(count) });
+    badge.appendChild(labelEl);
+  } else {
+    const iconEl = document.createElement('span');
+    iconEl.className = 'jian-ann-badge-icon';
+    setIcon(iconEl, 'message-square');
+    badge.appendChild(iconEl);
+    const countEl = document.createElement('span');
+    countEl.className = 'jian-ann-badge-count';
+    countEl.textContent = String(count);
+    badge.appendChild(countEl);
+  }
+  return badge;
+}
+
 function createDomBadge(
   count: number,
   sourcePath: string,
   sid: string,
   onClick: BadgeClickHandler,
+  badgeStyle: AnnotationBadgeStyle,
 ): HTMLElement {
-  const badge = document.createElement('span');
-  badge.className = 'jian-ann-badge';
+  const badge = createBadgeElement(count, badgeStyle);
   badge.setAttribute('role', 'button');
   badge.setAttribute('tabindex', '0');
-  badge.setAttribute('aria-label', `${count}`);
-  badge.setAttribute('title', `${count}`);
-  const iconEl = document.createElement('span');
-  iconEl.className = 'jian-ann-badge-icon';
-  setIcon(iconEl, 'message-square');
-  badge.appendChild(iconEl);
-  const countEl = document.createElement('span');
-  countEl.className = 'jian-ann-badge-count';
-  countEl.textContent = String(count);
-  badge.appendChild(countEl);
   badge.addEventListener('pointerdown', (ev) => {
     ev.preventDefault();
     ev.stopPropagation();

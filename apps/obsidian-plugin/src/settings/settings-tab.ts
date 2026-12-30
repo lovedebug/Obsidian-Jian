@@ -12,9 +12,11 @@ import {
 import { currentClock } from '../services/daily-note-service';
 import { t } from '../services/i18n';
 import { renderTemplatePreviewWasm } from '../services/wasm-bridge';
+import { createBadgeElement } from '../ui/annotation-badges';
 import { JIAN_ICON_ID } from '../ui/icons';
 import {
   AnchorMode,
+  AnnotationBadgeStyle,
   DEFAULT_SETTINGS,
   EXCERPT_TEMPLATE_PRESETS,
   ExcerptTemplatePresetId,
@@ -235,8 +237,12 @@ export class MarginSettingTab extends PluginSettingTab {
                 return 'custom';
               };
 
-              // Preset pill buttons + Custom toggle
+              // Row 1: Preset pill buttons + Custom toggle
               const presetBar = wrap.createDiv({ cls: 'jian-tpl-preset-bar' });
+              presetBar.createSpan({
+                cls: 'jian-tpl-row-label',
+                text: t('settings.template.presetLabel'),
+              });
               const presetEntries: { id: ExcerptTemplatePresetId | 'custom'; label: string }[] = [
                 { id: 'minimal', label: t('settings.template.preset.minimal') },
                 { id: 'quote', label: t('settings.template.preset.quote') },
@@ -327,6 +333,40 @@ export class MarginSettingTab extends PluginSettingTab {
                 void this.plugin.saveSettings();
                 void this.refreshPreview();
               });
+
+              // Row 2: Annotation badge style selector (matches multi-highlight demo)
+              const badgeBar = wrap.createDiv({ cls: 'jian-tpl-preset-bar' });
+              badgeBar.createSpan({
+                cls: 'jian-tpl-row-label',
+                text: t('settings.template.badgeLabel'),
+              });
+              const badgeEntries: { id: AnnotationBadgeStyle; label: string }[] = [
+                { id: 'pill', label: t('settings.template.badge.pill') },
+                { id: 'dot', label: t('settings.template.badge.dot') },
+                { id: 'text', label: t('settings.template.badge.text') },
+              ];
+              const badgeButtons = new Map<AnnotationBadgeStyle, HTMLButtonElement>();
+              const syncBadgeUi = (): void => {
+                const cur = this.plugin.settings.annotationBadgeStyle ?? 'pill';
+                for (const [id, btn] of badgeButtons.entries()) {
+                  btn.toggleClass('is-active', id === cur);
+                }
+              };
+              for (const entry of badgeEntries) {
+                const btn = badgeBar.createEl('button', {
+                  cls: 'clickable-icon jian-tpl-preset-btn',
+                  text: entry.label,
+                  attr: { type: 'button' },
+                });
+                badgeButtons.set(entry.id, btn);
+                btn.addEventListener('click', () => {
+                  this.plugin.settings.annotationBadgeStyle = entry.id;
+                  syncBadgeUi();
+                  void this.plugin.saveSettings();
+                  void this.refreshPreview();
+                });
+              }
+              syncBadgeUi();
 
               // Live Preview container with [Preview | Source] toggle
               const previewWrap = wrap.createDiv({ cls: 'margin-template-preview-wrap' });
@@ -550,7 +590,7 @@ export class MarginSettingTab extends PluginSettingTab {
 
     let combinedMd: string;
     try {
-      const [first, second] = await Promise.all([
+      const [first, second, third] = await Promise.all([
         renderTemplatePreviewWasm(s.excerptTemplate, {
           ...baseCtx,
           content: t('settings.template.previewSingle'),
@@ -559,8 +599,12 @@ export class MarginSettingTab extends PluginSettingTab {
           ...baseCtx,
           content: t('settings.template.previewContent'),
         }),
+        renderTemplatePreviewWasm(s.excerptTemplate, {
+          ...baseCtx,
+          content: t('settings.template.previewThird'),
+        }),
       ]);
-      combinedMd = `### ${fileLink}\n\n${first}\n\n${second}`;
+      combinedMd = `### ${fileLink}\n\n${first}\n\n${second}\n\n${third}`;
     } catch {
       combinedMd = s.excerptTemplate;
     }
@@ -578,6 +622,23 @@ export class MarginSettingTab extends PluginSettingTab {
         '',
         this.previewComponent,
       );
+      if (seq !== this.previewSeq) return;
+
+      // Inject live annotation badges (1, 3, 0) beside rendered jump links so users preview
+      // both excerpt layout and badge style together — works for all presets & custom templates.
+      const badgeStyle = s.annotationBadgeStyle ?? 'pill';
+      const demoCounts = [1, 3, 0];
+      const jumpLinks = Array.from(
+        renderedTarget.querySelectorAll<HTMLAnchorElement>('a[href^="obsidian://jian?"]'),
+      );
+      jumpLinks.forEach((link, idx) => {
+        link.addEventListener('click', (ev) => ev.preventDefault());
+        const count = demoCounts[idx] ?? 0;
+        if (count > 0) {
+          const badge = createBadgeElement(count, badgeStyle);
+          link.insertAdjacentElement('afterend', badge);
+        }
+      });
     }
   }
 }

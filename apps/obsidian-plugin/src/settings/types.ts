@@ -1,5 +1,7 @@
 export type AnchorMode = 'text-quote' | 'block-id';
 
+export type AnnotationBadgeStyle = 'pill' | 'dot' | 'text';
+
 export interface MarginSettings {
   /** Show the 2-row capture popover when right-clicking a highlight or right after highlighting. */
   showSelectionPopup: boolean;
@@ -9,6 +11,8 @@ export interface MarginSettings {
   sectionHeading: string;
   /** Customizable excerpt template supporting {{content}}, {{source_link}}, {{file_link}}, {{excerpt_link}}, {{title}}, {{section}}, {{block_id}}, {{date}}, {{time}}. */
   excerptTemplate: string;
+  /** Visual style for inline annotation count badges (`pill`, `dot`, or `text`). */
+  annotationBadgeStyle: AnnotationBadgeStyle;
   /** Automatically create today's daily note if it does not exist. */
   autoCreateDailyNote: boolean;
   /** Optional override for daily note folder (empty follows Obsidian's built-in Daily Notes settings, fallback "Daily"). */
@@ -51,6 +55,7 @@ export const DEFAULT_SETTINGS: MarginSettings = {
   defaultTargetNote: '',
   sectionHeading: 'Reading Highlights',
   excerptTemplate: EXCERPT_TEMPLATE_PRESETS.minimal,
+  annotationBadgeStyle: 'pill',
   autoCreateDailyNote: true,
   dailyNoteFolder: '',
   dailyNoteFormat: '',

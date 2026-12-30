@@ -310,7 +310,14 @@
 .jian-tpl-preset-bar {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
+}
+
+.jian-tpl-row-label {
+  font-size: var(--font-ui-smaller, 12px);
+  color: var(--text-muted);
+  margin-right: 2px;
 }
 
 .jian-tpl-preset-btn {
@@ -614,18 +621,64 @@
   align-items: center;
   gap: 3px;
   margin-left: 5px;
-  padding: 2px 6px;
-  border-radius: 6px;
   font-size: 11px;
   font-weight: 500;
   line-height: 1.1;
   vertical-align: middle;
   cursor: pointer;
+  user-select: none;
+  transition: transform 120ms ease, background-color 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+
+/* Style A: Soft centered amber pill (default) */
+.jian-ann-badge--pill {
+  padding: 2px 6px;
+  border-radius: 6px;
   color: var(--color-orange, #b45309);
   background: color-mix(in srgb, var(--color-orange, #d97706) 15%, transparent);
   border: none;
-  user-select: none;
-  transition: transform 120ms ease, background-color 120ms ease;
+}
+
+.jian-ann-badge--pill:hover {
+  background: color-mix(in srgb, var(--color-orange, #d97706) 24%, transparent);
+  transform: translateY(-0.5px);
+}
+
+/* Style B: Minimal accent circular dot */
+.jian-ann-badge--dot {
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-weight: 600;
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+  opacity: 0.9;
+}
+
+.jian-ann-badge--dot:hover {
+  opacity: 1;
+  transform: translateY(-0.5px);
+}
+
+/* Style C: Subtle inline text */
+.jian-ann-badge--text {
+  gap: 3px;
+  padding: 0 2px;
+  font-weight: 400;
+  color: var(--text-muted);
+  background: transparent;
+}
+
+.jian-ann-badge--text .jian-ann-badge-text-label {
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 2px;
+}
+
+.jian-ann-badge--text:hover {
+  color: var(--text-normal);
 }
 
 .jian-ann-badge-overlay {
@@ -634,11 +687,6 @@
   top: var(--jian-badge-y, 0px);
   margin-left: 0;
   pointer-events: auto;
-}
-
-.jian-ann-badge:hover {
-  background: color-mix(in srgb, var(--color-orange, #d97706) 24%, transparent);
-  transform: translateY(-0.5px);
 }
 
 .jian-ann-badge-icon {

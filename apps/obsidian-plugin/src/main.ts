@@ -92,7 +92,11 @@ export default class JianPlugin extends Plugin {
     );
 
     this.registerMarkdownPostProcessor(
-      createReadingAnnotationPostProcessor(this.annotationIndex, openAnnotationForBadge),
+      createReadingAnnotationPostProcessor(
+        this.annotationIndex,
+        openAnnotationForBadge,
+        () => this.settings.annotationBadgeStyle,
+      ),
     );
 
     this.highlightPopover = new HighlightPopoverController(
@@ -163,7 +167,12 @@ export default class JianPlugin extends Plugin {
           this.syncSideViewToPath(view.file.path);
         }
         if (this.openAnnotationForBadge) {
-          refreshEditorAnnotationBadges(view, this.annotationIndex, this.openAnnotationForBadge);
+          refreshEditorAnnotationBadges(
+            view,
+            this.annotationIndex,
+            this.openAnnotationForBadge,
+            () => this.settings.annotationBadgeStyle,
+          );
         }
       }),
     );
@@ -173,7 +182,12 @@ export default class JianPlugin extends Plugin {
         if (info instanceof MarkdownView) {
           this.highlightPopover?.handleEditorChange(editor, info);
           if (this.openAnnotationForBadge) {
-            refreshEditorAnnotationBadges(info, this.annotationIndex, this.openAnnotationForBadge);
+            refreshEditorAnnotationBadges(
+              info,
+              this.annotationIndex,
+              this.openAnnotationForBadge,
+              () => this.settings.annotationBadgeStyle,
+            );
           }
         }
       }),
@@ -436,12 +450,20 @@ export default class JianPlugin extends Plugin {
     }
     void this.annotationPopover?.refreshIfOpen();
     if (this.openAnnotationForBadge) {
-      const activeView = this.app.workspace.getActiveViewOfType(MarkdownView);
-      refreshEditorAnnotationBadges(
-        activeView,
-        this.annotationIndex,
-        this.openAnnotationForBadge,
-      );
+      for (const leaf of this.app.workspace.getLeavesOfType('markdown')) {
+        if (leaf.view instanceof MarkdownView) {
+          if (leaf.view.getMode() === 'source') {
+            refreshEditorAnnotationBadges(
+              leaf.view,
+              this.annotationIndex,
+              this.openAnnotationForBadge,
+              () => this.settings.annotationBadgeStyle,
+            );
+          } else {
+            leaf.view.previewMode?.rerender(true);
+          }
+        }
+      }
     }
   }
 
@@ -466,5 +488,6 @@ export default class JianPlugin extends Plugin {
 
   async saveSettings(): Promise<void> {
     await this.saveData(this.settings);
+    this.refreshAnnotationViews();
   }
 }
