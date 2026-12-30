@@ -18,8 +18,8 @@ import { ensureWasmReady, validateAnnotationPathWasm } from './services/wasm-bri
 import { MarginSettingTab, openHotkeysForJian } from './settings/settings-tab';
 import { DEFAULT_SETTINGS, MarginSettings } from './settings/types';
 import {
-  createEditorAnnotationBadgesExtension,
   createReadingAnnotationPostProcessor,
+  refreshEditorAnnotationBadges,
 } from './ui/annotation-badges';
 import {
   AnnotationSheetModal,
@@ -37,6 +37,7 @@ export default class JianPlugin extends Plugin {
   annotationWriter!: AnnotationWriteService;
   private highlightPopover: HighlightPopoverController | null = null;
   private detachHighlightPopover: (() => void) | null = null;
+  private openAnnotationForBadge: ((sourcePath: string, sid: string) => void) | null = null;
 
   async onload(): Promise<void> {
     await this.loadSettings();
@@ -62,6 +63,7 @@ export default class JianPlugin extends Plugin {
         void this.activateAnnotationsSideView(sourcePath, sid);
       }
     };
+    this.openAnnotationForBadge = openAnnotationForBadge;
 
     this.registerView(
       JIAN_ANNOTATIONS_VIEW_TYPE,
@@ -70,10 +72,6 @@ export default class JianPlugin extends Plugin {
 
     this.registerMarkdownPostProcessor(
       createReadingAnnotationPostProcessor(this.annotationIndex, openAnnotationForBadge),
-    );
-
-    this.registerEditorExtension(
-      createEditorAnnotationBadgesExtension(this.app, this.annotationIndex, openAnnotationForBadge),
     );
 
     this.highlightPopover = new HighlightPopoverController(
@@ -122,6 +120,9 @@ export default class JianPlugin extends Plugin {
         if (view?.file) {
           this.syncSideViewToPath(view.file.path);
         }
+        if (this.openAnnotationForBadge) {
+          refreshEditorAnnotationBadges(view, this.annotationIndex, this.openAnnotationForBadge);
+        }
       }),
     );
 
@@ -129,6 +130,9 @@ export default class JianPlugin extends Plugin {
       this.app.workspace.on('editor-change', (editor, info) => {
         if (info instanceof MarkdownView) {
           this.highlightPopover?.handleEditorChange(editor, info);
+          if (this.openAnnotationForBadge) {
+            refreshEditorAnnotationBadges(info, this.annotationIndex, this.openAnnotationForBadge);
+          }
         }
       }),
     );
@@ -320,6 +324,14 @@ export default class JianPlugin extends Plugin {
       if (leaf.view instanceof JianAnnotationSideView) {
         void leaf.view.render();
       }
+    }
+    if (this.openAnnotationForBadge) {
+      const activeView = this.app.workspace.getActiveViewOfType(MarkdownView);
+      refreshEditorAnnotationBadges(
+        activeView,
+        this.annotationIndex,
+        this.openAnnotationForBadge,
+      );
     }
   }
 

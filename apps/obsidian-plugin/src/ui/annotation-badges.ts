@@ -1,69 +1,10 @@
-import { Extension, RangeSetBuilder } from '@codemirror/state';
-import {
-  Decoration,
-  DecorationSet,
-  EditorView,
-  ViewPlugin,
-  ViewUpdate,
-  WidgetType,
-} from '@codemirror/view';
-import { App, MarkdownPostProcessor, MarkdownView, setIcon } from 'obsidian';
+import { MarkdownPostProcessor, MarkdownView, setIcon } from 'obsidian';
 
 import { AnnotationIndex } from '../services/annotation-index';
 import { parseJianUriWasm } from '../services/wasm-bridge';
 
 export interface BadgeClickHandler {
   (sourcePath: string, sid: string): void;
-}
-
-class AnnotationBadgeWidget extends WidgetType {
-  constructor(
-    private readonly count: number,
-    private readonly sourcePath: string,
-    private readonly sid: string,
-    private readonly onClick: BadgeClickHandler,
-  ) {
-    super();
-  }
-
-  eq(other: AnnotationBadgeWidget): boolean {
-    return (
-      other.count === this.count &&
-      other.sourcePath === this.sourcePath &&
-      other.sid === this.sid
-    );
-  }
-
-  toDOM(): HTMLElement {
-    const badge = document.createElement('span');
-    badge.className = 'jian-ann-badge';
-    badge.setAttribute('role', 'button');
-    badge.setAttribute('tabindex', '0');
-    badge.setAttribute('aria-label', `${this.count}`);
-    const iconSpan = document.createElement('span');
-    iconSpan.className = 'jian-ann-badge-icon';
-    setIcon(iconSpan, 'message-square');
-    badge.appendChild(iconSpan);
-    const countSpan = document.createElement('span');
-    countSpan.className = 'jian-ann-badge-count';
-    countSpan.textContent = String(this.count);
-    badge.appendChild(countSpan);
-
-    badge.addEventListener('pointerdown', (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-    });
-    badge.addEventListener('click', (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      this.onClick(this.sourcePath, this.sid);
-    });
-    return badge;
-  }
-
-  ignoreEvent(): boolean {
-    return true;
-  }
 }
 
 /**
@@ -125,77 +66,49 @@ export function createReadingAnnotationPostProcessor(
 }
 
 /**
- * CodeMirror 6 ViewPlugin rendering non-destructive inline micro-badges in Editing / Live Preview.
+ * Zero-external-dependency Editing / Live Preview badge decorator.
+ * Renders non-editable micro-badges next to `.cm-highlight` spans without importing
+ * `@codemirror/*` (keeping `main.js` strictly dependent on `obsidian` only).
  */
-export function createEditorAnnotationBadgesExtension(
-  app: App,
+export function refreshEditorAnnotationBadges(
+  view: MarkdownView | null,
   index: AnnotationIndex,
   onClick: BadgeClickHandler,
-): Extension {
-  return ViewPlugin.fromClass(
-    class {
-      decorations: DecorationSet;
+): void {
+  if (!view || !view.file || view.getMode() !== 'source') return;
 
-      constructor(view: EditorView) {
-        this.decorations = buildEditorDecorations(app, index, view, onClick);
-      }
+  const contentRoot = view.containerEl.querySelector<HTMLElement>('.cm-content');
+  if (!contentRoot) return;
 
-      update(update: ViewUpdate): void {
-        if (update.docChanged || update.viewportChanged) {
-          this.decorations = buildEditorDecorations(app, index, update.view, onClick);
-        }
-      }
-    },
-    {
-      decorations: (v) => v.decorations,
-    },
-  );
-}
-
-function buildEditorDecorations(
-  app: App,
-  index: AnnotationIndex,
-  view: EditorView,
-  onClick: BadgeClickHandler,
-): DecorationSet {
-  const activeView = app.workspace.getActiveViewOfType(MarkdownView);
-  const filePath = activeView?.file?.path;
-  if (!filePath) return Decoration.none;
-
-  const doc = index.getBySourcePath(filePath);
-  if (!doc || doc.groups.length === 0) return Decoration.none;
-
-  const text = view.state.doc.toString();
-  const placements: Array<{ pos: number; count: number; sid: string }> = [];
-
-  for (const group of doc.groups) {
-    if (group.notes.length === 0) continue;
-    const firstLine = group.exact.split('\n')[0]?.trim();
-    if (!firstLine) continue;
-    const needle = `==${firstLine}==`;
-    const idx = text.indexOf(needle);
-    if (idx !== -1) {
-      placements.push({
-        pos: idx + needle.length,
-        count: group.notes.length,
-        sid: group.sid,
-      });
-    }
+  // Clear stale badges before re-decorating
+  for (const old of Array.from(contentRoot.querySelectorAll('.jian-ann-badge-editor'))) {
+    old.remove();
   }
 
-  placements.sort((a, b) => a.pos - b.pos);
-  const builder = new RangeSetBuilder<Decoration>();
-  for (const item of placements) {
-    builder.add(
-      item.pos,
-      item.pos,
-      Decoration.widget({
-        widget: new AnnotationBadgeWidget(item.count, filePath, item.sid, onClick),
-        side: 1,
-      }),
+  const sourcePath = view.file.path;
+  const doc = index.getBySourcePath(sourcePath);
+  if (!doc || doc.groups.length === 0) return;
+
+  const highlights = Array.from(contentRoot.querySelectorAll<HTMLElement>('.cm-highlight'));
+  const placedSids = new Set<string>();
+
+  for (const hl of highlights) {
+    const text = normalizeInlineText(hl.textContent ?? '');
+    if (!text) continue;
+    const matched = doc.groups.find(
+      (g) =>
+        !placedSids.has(g.sid) &&
+        g.notes.length > 0 &&
+        normalizeInlineText(g.exact).includes(text),
     );
+    if (!matched) continue;
+
+    placedSids.add(matched.sid);
+    const badge = createDomBadge(matched.notes.length, sourcePath, matched.sid, onClick);
+    badge.classList.add('jian-ann-badge-editor');
+    badge.setAttribute('contenteditable', 'false');
+    hl.insertAdjacentElement('afterend', badge);
   }
-  return builder.finish();
 }
 
 function createDomBadge(
@@ -208,6 +121,7 @@ function createDomBadge(
   badge.className = 'jian-ann-badge';
   badge.setAttribute('role', 'button');
   badge.setAttribute('tabindex', '0');
+  badge.setAttribute('aria-label', `${count}`);
   const iconEl = document.createElement('span');
   iconEl.className = 'jian-ann-badge-icon';
   setIcon(iconEl, 'message-square');
@@ -216,6 +130,10 @@ function createDomBadge(
   countEl.className = 'jian-ann-badge-count';
   countEl.textContent = String(count);
   badge.appendChild(countEl);
+  badge.addEventListener('pointerdown', (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+  });
   badge.addEventListener('click', (ev) => {
     ev.preventDefault();
     ev.stopPropagation();
