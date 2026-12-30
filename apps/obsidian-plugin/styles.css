@@ -702,6 +702,12 @@
   height: 12px;
 }
 
+.jian-ann-badge--pill .jian-ann-badge-icon svg path {
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+
 .jian-annotation-modal-title {
   margin-top: 0;
   margin-bottom: 10px;
