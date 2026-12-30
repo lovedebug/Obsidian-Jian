@@ -138,6 +138,13 @@ const EN = {
   'annotation.panel.mergeFiles': 'Merge files',
   'annotation.panel.linkLegacy': 'Link annotation',
 
+  'annotation.popover.title': 'Annotations',
+  'annotation.popover.openSidebar': 'Full sidebar',
+  'annotation.popover.close': 'Close',
+  'annotation.popover.quickPlaceholder': 'Write a note... (Enter to save)',
+  'annotation.popover.expandEditor': 'Open multi-line editor',
+  'annotation.popover.addBtn': 'Add',
+
   'annotation.remove.title': 'Remove highlight',
   'annotation.remove.desc': 'This highlight has {notes} annotation(s) and {excerpts} linked excerpt(s). What would you like to do?',
   'annotation.remove.highlightOnly': 'Remove highlight only',
@@ -293,6 +300,13 @@ const ZH: Record<TranslationKey, string> = {
   'annotation.panel.dualFileNotice': '检测到同一笔记有 {count} 份批注文件。',
   'annotation.panel.mergeFiles': '一键合并',
   'annotation.panel.linkLegacy': '关联批注',
+
+  'annotation.popover.title': '批注',
+  'annotation.popover.openSidebar': '全文侧栏',
+  'annotation.popover.close': '关闭',
+  'annotation.popover.quickPlaceholder': '写下新批注…（回车保存）',
+  'annotation.popover.expandEditor': '展开多行编辑器',
+  'annotation.popover.addBtn': '添加',
 
   'annotation.remove.title': '取消高亮',
   'annotation.remove.desc': '该处高亮已关联 {notes} 条批注和 {excerpts} 份摘录，请选择操作：',

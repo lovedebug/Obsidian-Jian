@@ -22,9 +22,11 @@ import {
 import { MarginSettingTab, openHotkeysForJian } from './settings/settings-tab';
 import { DEFAULT_SETTINGS, MarginSettings } from './settings/types';
 import {
+  consumeLastClickedBadgeRect,
   createReadingAnnotationPostProcessor,
   refreshEditorAnnotationBadges,
 } from './ui/annotation-badges';
+import { AnnotationThreadPopover } from './ui/annotation-popover';
 import {
   AnnotationSheetModal,
   AnnotationViewDeps,
@@ -43,6 +45,7 @@ export default class JianPlugin extends Plugin {
   annotationIndex = new AnnotationIndex();
   annotationWriter!: AnnotationWriteService;
   private highlightPopover: HighlightPopoverController | null = null;
+  private annotationPopover: AnnotationThreadPopover | null = null;
   private detachHighlightPopover: (() => void) | null = null;
   private openAnnotationForBadge: ((sourcePath: string, sid: string) => void) | null = null;
 
@@ -62,12 +65,21 @@ export default class JianPlugin extends Plugin {
       getAnnotationDir: () => this.settings.annotationDir,
       onRefreshViews: () => this.refreshAnnotationViews(),
     };
+    this.annotationPopover = new AnnotationThreadPopover(viewDeps);
 
     const openAnnotationForBadge = (sourcePath: string, sid: string): void => {
+      const anchorRect = consumeLastClickedBadgeRect();
       if (Platform.isMobile) {
         new AnnotationSheetModal(viewDeps, sourcePath, sid).open();
       } else {
-        void this.activateAnnotationsSideView(sourcePath, sid);
+        void this.annotationPopover?.open({
+          sourcePath,
+          sid,
+          anchorRect,
+          onOpenSidebar: (p) => {
+            void this.activateAnnotationsSideView(p);
+          },
+        });
       }
     };
     this.openAnnotationForBadge = openAnnotationForBadge;
@@ -106,8 +118,21 @@ export default class JianPlugin extends Plugin {
           const matched = this.findGroupForPopoverTarget(view, target);
           if (Platform.isMobile) {
             new AnnotationSheetModal(viewDeps, path, matched?.sid).open();
+          } else if (matched?.sid) {
+            const sel = window.getSelection();
+            const anchorRect =
+              target.explicitDomRange?.getBoundingClientRect() ??
+              (sel && sel.rangeCount > 0 ? sel.getRangeAt(0).getBoundingClientRect() : null);
+            await this.annotationPopover?.open({
+              sourcePath: path,
+              sid: matched.sid,
+              anchorRect,
+              onOpenSidebar: (p) => {
+                void this.activateAnnotationsSideView(p);
+              },
+            });
           } else {
-            await this.activateAnnotationsSideView(path, matched?.sid);
+            await this.activateAnnotationsSideView(path);
           }
         },
         onRemoveHighlight: async (view, target) => {
@@ -277,8 +302,16 @@ export default class JianPlugin extends Plugin {
       void handleJianProtocolUri(this.app, params, this.annotationIndex, (sourcePath, sid) => {
         if (Platform.isMobile) {
           new AnnotationSheetModal(viewDeps, sourcePath, sid).open();
+        } else if (sid) {
+          void this.annotationPopover?.open({
+            sourcePath,
+            sid,
+            onOpenSidebar: (p) => {
+              void this.activateAnnotationsSideView(p);
+            },
+          });
         } else {
-          void this.activateAnnotationsSideView(sourcePath, sid);
+          void this.activateAnnotationsSideView(sourcePath);
         }
       });
     });
@@ -298,6 +331,8 @@ export default class JianPlugin extends Plugin {
     this.detachHighlightPopover = null;
     this.highlightPopover?.hide();
     this.highlightPopover = null;
+    this.annotationPopover?.hide();
+    this.annotationPopover = null;
     this.annotationIndex.clear();
     clearReadingViewHighlight(document);
   }
@@ -396,6 +431,7 @@ export default class JianPlugin extends Plugin {
         void leaf.view.render();
       }
     }
+    void this.annotationPopover?.refreshIfOpen();
     if (this.openAnnotationForBadge) {
       const activeView = this.app.workspace.getActiveViewOfType(MarkdownView);
       refreshEditorAnnotationBadges(

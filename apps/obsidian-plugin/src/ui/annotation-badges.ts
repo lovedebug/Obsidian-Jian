@@ -7,6 +7,15 @@ export interface BadgeClickHandler {
   (sourcePath: string, sid: string): void;
 }
 
+let lastClickedBadgeRect: DOMRect | null = null;
+
+/** Returns and clears the viewport rect of the most recently clicked annotation badge. */
+export function consumeLastClickedBadgeRect(): DOMRect | null {
+  const rect = lastClickedBadgeRect;
+  lastClickedBadgeRect = null;
+  return rect;
+}
+
 const boundScrollers = new WeakSet<HTMLElement>();
 
 /**
@@ -172,6 +181,7 @@ function createDomBadge(
   badge.addEventListener('click', (ev) => {
     ev.preventDefault();
     ev.stopPropagation();
+    lastClickedBadgeRect = badge.getBoundingClientRect();
     onClick(sourcePath, sid);
   });
   return badge;
