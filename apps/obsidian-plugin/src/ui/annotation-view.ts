@@ -190,7 +190,7 @@ async function renderGroupCard(params: {
     });
 
     const ignoreBtn = diffActions.createEl('button', {
-      cls: 'jian-ann-btn-sm',
+      cls: 'clickable-icon jian-thread-text-btn',
       text: t('annotation.panel.ignore'),
       attr: { type: 'button' },
     });
@@ -216,7 +216,7 @@ async function renderGroupCard(params: {
   if (sourceFile && primaryAnnFile) {
     const footer = card.createDiv({ cls: 'jian-ann-group-footer' });
     const addBtn = footer.createEl('button', {
-      cls: 'jian-ann-btn-sm',
+      cls: 'clickable-icon jian-thread-text-btn',
       text: `+ ${t('annotation.panel.add')}`,
       attr: { type: 'button' },
     });
@@ -268,17 +268,25 @@ async function renderNoteItem(params: {
   const { card, component, deps, group, note, primaryAnnFile, onDidMutate } = params;
   const item = card.createDiv({ cls: 'jian-ann-note-item' });
 
+  const bodyEl = item.createDiv({ cls: 'jian-ann-note-body' });
+  await MarkdownRenderer.render(deps.app, note.body, bodyEl, primaryAnnFile?.path ?? '', component);
+
   const meta = item.createDiv({ cls: 'jian-ann-note-meta' });
-  const displayTime = note.created.length >= 16
-    ? `${note.created.slice(0, 10)} ${note.created.slice(11, 16)}`
-    : note.created;
+  const displayTime =
+    note.created.length >= 16
+      ? `${note.created.slice(0, 10)} ${note.created.slice(11, 16)}`
+      : note.created;
   meta.createSpan({ cls: 'jian-ann-note-time', text: displayTime });
 
   if (primaryAnnFile) {
-    const actions = meta.createDiv({ cls: 'jian-ann-note-actions' });
+    const actions = meta.createDiv({ cls: 'jian-ann-note-actions jian-ann-hover-actions' });
     const editBtn = actions.createEl('button', {
-      cls: 'jian-ann-icon-btn',
-      attr: { type: 'button', 'aria-label': t('annotation.panel.edit'), title: t('annotation.panel.edit') },
+      cls: 'clickable-icon jian-ann-icon-btn',
+      attr: {
+        type: 'button',
+        'aria-label': t('annotation.panel.edit'),
+        title: t('annotation.panel.edit'),
+      },
     });
     setIcon(editBtn, 'pencil');
     editBtn.addEventListener('click', () => {
@@ -296,8 +304,12 @@ async function renderNoteItem(params: {
     });
 
     const delBtn = actions.createEl('button', {
-      cls: 'jian-ann-icon-btn jian-ann-icon-btn-danger',
-      attr: { type: 'button', 'aria-label': t('annotation.panel.delete'), title: t('annotation.panel.delete') },
+      cls: 'clickable-icon jian-ann-icon-btn jian-ann-icon-btn-danger',
+      attr: {
+        type: 'button',
+        'aria-label': t('annotation.panel.delete'),
+        title: t('annotation.panel.delete'),
+      },
     });
     setIcon(delBtn, 'trash-2');
     delBtn.addEventListener('click', () => {
@@ -309,9 +321,6 @@ async function renderNoteItem(params: {
       })();
     });
   }
-
-  const bodyEl = item.createDiv({ cls: 'jian-ann-note-body' });
-  await MarkdownRenderer.render(deps.app, note.body, bodyEl, primaryAnnFile?.path ?? '', component);
 }
 
 /** Desktop right-sidebar ItemView displaying annotations for the active note. */

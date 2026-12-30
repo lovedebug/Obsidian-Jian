@@ -28,6 +28,7 @@ export class AnnotationThreadPopover {
   private renderComponent: Component | null = null;
   private activeOpts: AnnotationPopoverOpenOptions | null = null;
   private editingNoteId: string | null = null;
+  private renderSeq = 0;
   private outsideClickHandler: ((ev: MouseEvent) => void) | null = null;
   private keydownHandler: ((ev: KeyboardEvent) => void) | null = null;
 
@@ -74,6 +75,7 @@ export class AnnotationThreadPopover {
   }
 
   hide(): void {
+    this.renderSeq += 1;
     this.detachGlobalListeners();
     if (this.renderComponent) {
       this.renderComponent.unload();
@@ -173,6 +175,7 @@ export class AnnotationThreadPopover {
   }
 
   private async render(): Promise<void> {
+    const seq = ++this.renderSeq;
     const el = this.containerEl;
     const opts = this.activeOpts;
     const component = this.renderComponent;
@@ -198,20 +201,23 @@ export class AnnotationThreadPopover {
     let relocation: RelocationResult | null = null;
     if (sourceFile) {
       const sourceMarkdown = await this.deps.app.vault.cachedRead(sourceFile);
+      if (seq !== this.renderSeq) return;
       relocation = await relocateAnnotationGroupWasm(sourceMarkdown, group);
+      if (seq !== this.renderSeq) return;
     }
 
-    el.empty();
+    const staging = document.createElement('div');
+    staging.className = 'jian-thread-inner';
 
-    // 1. Header (compact: count + "Full sidebar" + Close; no redundant quote repetition)
-    const header = el.createDiv({ cls: 'jian-thread-header' });
+    // 1. Header (compact: count + ghost "Full sidebar" + Close; no redundant quote repetition)
+    const header = staging.createDiv({ cls: 'jian-thread-header' });
     const titleWrap = header.createDiv({ cls: 'jian-thread-title-wrap' });
     titleWrap.createSpan({ cls: 'jian-thread-title', text: t('annotation.popover.title') });
     titleWrap.createSpan({ cls: 'jian-thread-count', text: String(group.notes.length) });
 
     const headerActions = header.createDiv({ cls: 'jian-thread-header-actions' });
     const sidebarBtn = headerActions.createEl('button', {
-      cls: 'jian-thread-text-btn',
+      cls: 'clickable-icon jian-thread-text-btn',
       text: `↗ ${t('annotation.popover.openSidebar')}`,
       attr: { type: 'button', title: t('annotation.popover.openSidebar') },
     });
@@ -222,7 +228,7 @@ export class AnnotationThreadPopover {
     });
 
     const closeBtn = headerActions.createEl('button', {
-      cls: 'jian-ann-icon-btn',
+      cls: 'clickable-icon jian-ann-icon-btn',
       attr: {
         type: 'button',
         'aria-label': t('annotation.popover.close'),
@@ -234,7 +240,7 @@ export class AnnotationThreadPopover {
 
     // 2. Optional status banners (orphan / rewrite diff)
     if (group.orphaned || relocation?.status === 'unmatched') {
-      const banner = el.createDiv({ cls: 'jian-ann-banner jian-ann-banner-muted jian-thread-banner' });
+      const banner = staging.createDiv({ cls: 'jian-ann-banner jian-ann-banner-muted jian-thread-banner' });
       banner.createSpan({
         cls: 'jian-ann-orphan-pill',
         text: t('annotation.panel.orphanedBadge'),
@@ -242,7 +248,7 @@ export class AnnotationThreadPopover {
     }
 
     if (relocation?.status === 'rewritten_in_highlight' && primaryAnnFile) {
-      const diffBanner = el.createDiv({ cls: 'jian-ann-banner jian-ann-banner-info jian-thread-banner' });
+      const diffBanner = staging.createDiv({ cls: 'jian-ann-banner jian-ann-banner-info jian-thread-banner' });
       const diffText = diffBanner.createDiv({ cls: 'jian-ann-diff-text' });
       diffText.createSpan({ text: `${t('annotation.panel.rewriteNotice')} ` });
       diffText.createSpan({ cls: 'jian-ann-diff-new', text: relocation.current_text });
@@ -264,11 +270,10 @@ export class AnnotationThreadPopover {
           );
           new Notice(t('notice.snapshotUpdated'));
           this.deps.onRefreshViews();
-          await this.render();
         })();
       });
       const ignoreBtn = diffActions.createEl('button', {
-        cls: 'jian-ann-btn-sm',
+        cls: 'clickable-icon jian-thread-text-btn',
         text: t('annotation.panel.ignore'),
         attr: { type: 'button' },
       });
@@ -276,15 +281,19 @@ export class AnnotationThreadPopover {
     }
 
     // 3. Scrollable notes list
-    const listEl = el.createDiv({ cls: 'jian-thread-list' });
+    const listEl = staging.createDiv({ cls: 'jian-thread-list' });
     for (const note of group.notes) {
       await this.renderNoteRow(listEl, component, group, note, primaryAnnFile);
+      if (seq !== this.renderSeq) return;
     }
 
     // 4. Footer: quick single-line add + expand to multi-line modal
     if (sourceFile && primaryAnnFile) {
-      this.renderQuickAddFooter(el, sourceFile, group, relocation);
+      this.renderQuickAddFooter(staging, sourceFile, group, relocation);
     }
+
+    if (seq !== this.renderSeq || !this.containerEl) return;
+    el.replaceChildren(staging);
   }
 
   private async renderNoteRow(
@@ -305,7 +314,7 @@ export class AnnotationThreadPopover {
 
       const actions = row.createDiv({ cls: 'jian-thread-edit-actions' });
       const cancelBtn = actions.createEl('button', {
-        cls: 'jian-ann-btn-sm',
+        cls: 'clickable-icon jian-thread-text-btn',
         text: t('annotation.modal.cancel'),
         attr: { type: 'button' },
       });
@@ -321,7 +330,6 @@ export class AnnotationThreadPopover {
         new Notice(t('notice.annotationUpdated'));
         this.editingNoteId = null;
         this.deps.onRefreshViews();
-        await this.render();
       };
 
       const saveBtn = actions.createEl('button', {
@@ -358,10 +366,10 @@ export class AnnotationThreadPopover {
     meta.createSpan({ cls: 'jian-ann-note-time', text: displayTime });
 
     if (primaryAnnFile) {
-      const actions = meta.createDiv({ cls: 'jian-ann-note-actions' });
+      const actions = meta.createDiv({ cls: 'jian-ann-note-actions jian-ann-hover-actions' });
 
       const editBtn = actions.createEl('button', {
-        cls: 'jian-ann-icon-btn',
+        cls: 'clickable-icon jian-ann-icon-btn',
         attr: {
           type: 'button',
           'aria-label': t('annotation.panel.edit'),
@@ -375,7 +383,7 @@ export class AnnotationThreadPopover {
       });
 
       const delBtn = actions.createEl('button', {
-        cls: 'jian-ann-icon-btn jian-ann-icon-btn-danger',
+        cls: 'clickable-icon jian-ann-icon-btn jian-ann-icon-btn-danger',
         attr: {
           type: 'button',
           'aria-label': t('annotation.panel.delete'),
@@ -387,12 +395,10 @@ export class AnnotationThreadPopover {
         void (async () => {
           const res = await this.deps.writer.deleteNote(primaryAnnFile, group.sid, note.id);
           new Notice(t('notice.annotationDeleted'));
-          this.deps.onRefreshViews();
           if (res.removedGroup || res.trashedFile) {
             this.hide();
-          } else {
-            await this.render();
           }
+          this.deps.onRefreshViews();
         })();
       });
     }
@@ -440,7 +446,6 @@ export class AnnotationThreadPopover {
       });
       new Notice(t('notice.annotationSaved'));
       this.deps.onRefreshViews();
-      await this.render();
     };
 
     input.addEventListener('keydown', (ev) => {
@@ -453,7 +458,7 @@ export class AnnotationThreadPopover {
     });
 
     const expandBtn = footer.createEl('button', {
-      cls: 'jian-ann-icon-btn',
+      cls: 'clickable-icon jian-ann-icon-btn',
       attr: {
         type: 'button',
         'aria-label': t('annotation.popover.expandEditor'),
