@@ -13,6 +13,7 @@ export const plan_capture_json: (a: number, b: number) => [number, number];
 export const plan_highlight_only_json: (a: number, b: number) => [number, number];
 export const plan_remove_highlight_json: (a: number, b: number) => [number, number];
 export const relocate_annotation_group_json: (a: number, b: number) => [number, number];
+export const relocate_annotation_groups_batch_json: (a: number, b: number) => [number, number];
 export const render_template_preview_json: (a: number, b: number) => [number, number];
 export const resolve_annotation_selection_json: (a: number, b: number) => [number, number];
 export const serialize_annotation_doc_json: (a: number, b: number) => [number, number];

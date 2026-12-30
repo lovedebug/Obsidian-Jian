@@ -19,7 +19,7 @@ import {
   AnnotationNote,
   RelocationResult,
   SelectionGroup,
-  relocateAnnotationGroupWasm,
+  relocateAnnotationGroupsBatchWasm,
 } from '../services/wasm-bridge';
 import { AnnotationEditorModal } from './annotation-editor-modal';
 import { JIAN_ICON_ID } from './icons';
@@ -110,11 +110,14 @@ async function renderAnnotationCards(opts: RenderOptions): Promise<void> {
     : null;
   const primaryAnnFile = primaryAnnAbstract instanceof TFile ? primaryAnnAbstract : null;
 
-  for (const group of groups) {
-    let relocation: RelocationResult | null = null;
-    if (sourceMarkdown !== null) {
-      relocation = await relocateAnnotationGroupWasm(sourceMarkdown, group);
-    }
+  const relocations: RelocationResult[] =
+    sourceMarkdown !== null
+      ? await relocateAnnotationGroupsBatchWasm(sourceMarkdown, groups)
+      : [];
+
+  for (let i = 0; i < groups.length; i++) {
+    const group = groups[i];
+    const relocation = sourceMarkdown !== null ? (relocations[i] ?? null) : null;
     await renderGroupCard({
       container,
       component,

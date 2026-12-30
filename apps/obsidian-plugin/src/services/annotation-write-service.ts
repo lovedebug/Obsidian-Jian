@@ -20,7 +20,7 @@ import {
   mergeExcerptScopedSync,
   parseAnnotationDocSync,
   patchLegacyExcerptUriSync,
-  relocateAnnotationGroupWasm,
+  relocateAnnotationGroupsBatchWasm,
   resolveAnnotationSelectionWasm,
   serializeAnnotationDocSync,
   validateAnnotationPathWasm,
@@ -187,13 +187,18 @@ export class AnnotationWriteService {
     let insertBeforeSid: string | undefined;
     if (resolution.action === 'create_new_group' && existingGroups.length > 0) {
       const targetOffset = Math.min(params.selectionStartUtf16, params.selectionEndUtf16);
-      for (const g of existingGroups) {
-        const loc = await relocateAnnotationGroupWasm(params.sourceMarkdown, g);
+      const locations = await relocateAnnotationGroupsBatchWasm(
+        params.sourceMarkdown,
+        existingGroups,
+      );
+      for (let i = 0; i < existingGroups.length; i++) {
+        const loc = locations[i];
         if (
+          loc &&
           (loc.status === 'exact_match' || loc.status === 'rewritten_in_highlight') &&
           loc.range.start_utf16 > targetOffset
         ) {
-          insertBeforeSid = g.sid;
+          insertBeforeSid = existingGroups[i].sid;
           break;
         }
       }

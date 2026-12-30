@@ -5,7 +5,6 @@ import {
   DuplicateEidConflict,
   JianWasmError,
   SelectionGroup,
-  detectDuplicateEidsWasm,
   mergeAnnotationDocsWasm,
   parseAnnotationDocWasm,
   validateAnnotationPathWasm,
@@ -224,9 +223,21 @@ export class AnnotationIndex {
       this.aggregatedBySourcePath.set(key, merged);
     }
 
-    this.duplicateEids = await detectDuplicateEidsWasm(
-      sortedEntries.map(([, doc]) => doc),
-    );
+    const conflicts: DuplicateEidConflict[] = [];
+    for (const [eid, entries] of this.byEid.entries()) {
+      if (entries.length > 1) {
+        conflicts.push({
+          eid,
+          occurrences: entries.map((e) => ({
+            source_path: normalizePathKey(e.sourcePath),
+            sid: e.sid,
+            target_path: normalizePathKey(e.targetPath),
+          })),
+        });
+      }
+    }
+    conflicts.sort((a, b) => (a.eid < b.eid ? -1 : a.eid > b.eid ? 1 : 0));
+    this.duplicateEids = conflicts;
   }
 }
 

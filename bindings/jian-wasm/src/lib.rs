@@ -378,6 +378,13 @@ struct PatchLegacyUriRequest {
     eid: String,
 }
 
+#[derive(Deserialize)]
+struct RelocateGroupsBatchRequest {
+    source_markdown: String,
+    #[serde(default)]
+    groups: Vec<SelectionGroup>,
+}
+
 /// Strictly relocates an annotation SelectionGroup in source Markdown (exact, rewritten, ambiguous, or unmatched).
 #[wasm_bindgen]
 pub fn relocate_annotation_group_json(request_json: &str) -> String {
@@ -386,6 +393,19 @@ pub fn relocate_annotation_group_json(request_json: &str) -> String {
         Err(e) => return err_json("invalid_request", e.to_string()),
     };
     ok_json(relocate_selection_group(&req.source_markdown, &req.group))
+}
+
+/// Relocates a batch of SelectionGroups against one source Markdown, projecting once.
+#[wasm_bindgen]
+pub fn relocate_annotation_groups_batch_json(request_json: &str) -> String {
+    let req: RelocateGroupsBatchRequest = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json("invalid_request", e.to_string()),
+    };
+    ok_json(jian_core::annotation::relocate::relocate_selection_groups_batch(
+        &req.source_markdown,
+        &req.groups,
+    ))
 }
 
 /// Resolves a selection against existing annotation groups and native highlights (AC-15).

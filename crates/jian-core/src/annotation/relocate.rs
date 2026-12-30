@@ -6,7 +6,7 @@ use crate::anchor::{normalize_visible_whitespace, LocatedRange};
 use crate::annotation::SelectionGroup;
 use crate::markdown::{
     fenced_code_ranges, find_highlight_spans_in_slice, frontmatter_end_offset,
-    is_offset_in_ranges, project_markdown_to_visible_text, utf8_to_utf16_offset,
+    is_offset_in_ranges, project_markdown_to_visible_text,
 };
 
 /// Minimum context length (in normalized chars) required before enforcing zero-overlap rejection
@@ -39,197 +39,276 @@ pub enum RelocationResult {
     Unmatched,
 }
 
+/// Pre-projected source document reused across multiple `SelectionGroup` relocations.
+/// Avoids repeating Markdown projection, UTF-16 offset scanning, and highlight span extraction.
+pub struct PreparedSource<'a> {
+    source_markdown: &'a str,
+    projected: crate::markdown::ProjectedText,
+    proj_chars: Vec<char>,
+    proj_byte_to_char: Vec<(u32, u32)>,
+    src_byte_to_utf16: Vec<(u32, u32)>,
+    fm_end: usize,
+    fences: Vec<crate::markdown::ByteRange>,
+    highlight_spans: Vec<crate::markdown::ByteRange>,
+}
+
+impl<'a> PreparedSource<'a> {
+    pub fn new(source_markdown: &'a str) -> Self {
+        let projected = project_markdown_to_visible_text(source_markdown);
+
+        let mut proj_chars = Vec::with_capacity(projected.char_spans.len());
+        let mut proj_byte_to_char = Vec::with_capacity(projected.char_spans.len() + 1);
+        for (idx, (b, ch)) in projected.text.char_indices().enumerate() {
+            proj_chars.push(ch);
+            proj_byte_to_char.push((b as u32, idx as u32));
+        }
+        proj_byte_to_char.push((projected.text.len() as u32, proj_chars.len() as u32));
+
+        let mut src_byte_to_utf16 = Vec::with_capacity(source_markdown.len() / 2 + 1);
+        let mut u16_pos = 0u32;
+        for (b, ch) in source_markdown.char_indices() {
+            src_byte_to_utf16.push((b as u32, u16_pos));
+            u16_pos += ch.len_utf16() as u32;
+        }
+        src_byte_to_utf16.push((source_markdown.len() as u32, u16_pos));
+
+        let fm_end = frontmatter_end_offset(source_markdown);
+        let fences = fenced_code_ranges(source_markdown);
+        let highlight_spans = find_highlight_spans_in_slice(&source_markdown[fm_end..]);
+
+        Self {
+            source_markdown,
+            projected,
+            proj_chars,
+            proj_byte_to_char,
+            src_byte_to_utf16,
+            fm_end,
+            fences,
+            highlight_spans,
+        }
+    }
+
+    fn proj_byte_to_char_idx(&self, byte_pos: usize) -> usize {
+        let key = byte_pos as u32;
+        match self.proj_byte_to_char.binary_search_by_key(&key, |&(b, _)| b) {
+            Ok(idx) => self.proj_byte_to_char[idx].1 as usize,
+            Err(idx) => self.proj_byte_to_char[idx.saturating_sub(1)].1 as usize,
+        }
+    }
+
+    fn src_utf8_to_utf16(&self, utf8_offset: usize) -> usize {
+        let clamped = utf8_offset.min(self.source_markdown.len()) as u32;
+        match self
+            .src_byte_to_utf16
+            .binary_search_by_key(&clamped, |&(b, _)| b)
+        {
+            Ok(idx) => self.src_byte_to_utf16[idx].1 as usize,
+            Err(idx) => self.src_byte_to_utf16[idx.saturating_sub(1)].1 as usize,
+        }
+    }
+
+    fn char_window_to_located_range(&self, start_char: usize, end_char: usize) -> Option<LocatedRange> {
+        let char_spans = &self.projected.char_spans;
+        if start_char >= end_char || end_char > char_spans.len() {
+            return None;
+        }
+        let start_utf8 = char_spans[start_char].0;
+        let end_utf8 = char_spans[end_char - 1].1;
+        Some(LocatedRange {
+            start_utf16: self.src_utf8_to_utf16(start_utf8),
+            end_utf16: self.src_utf8_to_utf16(end_utf8),
+            start_utf8,
+            end_utf8,
+        })
+    }
+
+    pub fn relocate(&self, group: &SelectionGroup) -> RelocationResult {
+        let exact_norm = normalize_visible_whitespace(&group.exact);
+        if exact_norm.is_empty() || self.projected.text.is_empty() {
+            return RelocationResult::Unmatched;
+        }
+
+        let exact_chars: Vec<char> = exact_norm.chars().collect();
+        let prefix_chars: Vec<char> = normalize_visible_whitespace(&group.prefix)
+            .chars()
+            .collect();
+        let suffix_chars: Vec<char> = normalize_visible_whitespace(&group.suffix)
+            .chars()
+            .collect();
+
+        // Stage 1: Exact normalized visible-text candidates via stdlib Two-Way UTF-8 search
+        let mut candidates: Vec<usize> = Vec::new();
+        for (byte_pos, _) in self.projected.text.match_indices(&exact_norm) {
+            candidates.push(self.proj_byte_to_char_idx(byte_pos));
+        }
+
+        if candidates.len() == 1 {
+            let start = candidates[0];
+            let end = start + exact_chars.len();
+            let (p_ov, s_ov) =
+                boundary_overlap(&self.proj_chars, start, end, &prefix_chars, &suffix_chars);
+
+            // AC-04 anti-misattach guard: if both recorded prefix and suffix are substantial
+            // and NEITHER has meaningful (>= 2 char) boundary overlap with the lone remaining match
+            // (ignoring coincidental single punctuation like `，` or `.`), refuse to attach.
+            let both_ctx_substantial = prefix_chars.len() >= MIN_STRICT_CONTEXT_CHARS
+                && suffix_chars.len() >= MIN_STRICT_CONTEXT_CHARS;
+            if !(both_ctx_substantial && p_ov < 2 && s_ov < 2) {
+                if let Some(range) = self.char_window_to_located_range(start, end) {
+                    return RelocationResult::ExactMatch { range };
+                }
+            }
+        } else if candidates.len() > 1 {
+            let mut best_score = 0usize;
+            let mut best_indices: Vec<usize> = Vec::new();
+            for &start in &candidates {
+                let end = start + exact_chars.len();
+                let (p_ov, s_ov) =
+                    boundary_overlap(&self.proj_chars, start, end, &prefix_chars, &suffix_chars);
+                let score = p_ov + s_ov;
+                if score > best_score {
+                    best_score = score;
+                    best_indices.clear();
+                    best_indices.push(start);
+                } else if score == best_score {
+                    best_indices.push(start);
+                }
+            }
+
+            if best_score > 0 && best_indices.len() == 1 {
+                let start = best_indices[0];
+                let end = start + exact_chars.len();
+                if let Some(range) = self.char_window_to_located_range(start, end) {
+                    return RelocationResult::ExactMatch { range };
+                }
+            }
+
+            return RelocationResult::Ambiguous {
+                candidate_count: candidates.len(),
+            };
+        }
+
+        // Stage 2: Detect in-place rewrites inside existing `==...==` highlight spans
+        self.detect_rewrite_in_highlights(&exact_chars, &prefix_chars, &suffix_chars)
+    }
+
+    fn detect_rewrite_in_highlights(
+        &self,
+        exact_chars: &[char],
+        prefix_chars: &[char],
+        suffix_chars: &[char],
+    ) -> RelocationResult {
+        let char_spans = &self.projected.char_spans;
+        let proj_chars = &self.proj_chars;
+        let fm_end = self.fm_end;
+        let fences = &self.fences;
+        let spans = &self.highlight_spans;
+
+        let is_short = exact_chars.len() <= SHORT_TEXT_MAX_CHARS;
+        let min_sim = if is_short {
+            SHORT_TEXT_MIN_SIMILARITY
+        } else {
+            MIN_REWRITE_SIMILARITY
+        };
+
+        struct RewriteCandidate {
+            range: LocatedRange,
+            current_text: String,
+            similarity: f64,
+        }
+
+        let mut matches: Vec<RewriteCandidate> = Vec::new();
+
+        for rel_span in spans {
+            let abs_start = fm_end + rel_span.start;
+            let abs_end = fm_end + rel_span.end;
+            if is_offset_in_ranges(abs_start, fences) {
+                continue;
+            }
+
+            // Map highlight byte span onto projected visible char indices
+            let first_idx = match char_spans.iter().position(|&(_, e)| e > abs_start) {
+                Some(i) => i,
+                None => continue,
+            };
+            let last_idx = match char_spans.iter().rposition(|&(s, _)| s < abs_end) {
+                Some(i) if i >= first_idx => i,
+                _ => continue,
+            };
+
+            let hl_start = first_idx;
+            let hl_end = last_idx + 1;
+            let cand_chars = &proj_chars[hl_start..hl_end];
+            if cand_chars.is_empty() {
+                continue;
+            }
+
+            let (p_ov, s_ov) =
+                boundary_overlap(proj_chars, hl_start, hl_end, prefix_chars, suffix_chars);
+            let p_ok = context_side_matches(p_ov, prefix_chars.len());
+            let s_ok = context_side_matches(s_ov, suffix_chars.len());
+
+            let context_ok = if is_short {
+                // Short phrases require both sides (when present) to match
+                (prefix_chars.is_empty() || p_ok)
+                    && (suffix_chars.is_empty() || s_ok)
+                    && (p_ok || s_ok)
+            } else {
+                p_ok || s_ok
+            };
+            if !context_ok {
+                continue;
+            }
+
+            let sim = dice_bigram_similarity(exact_chars, cand_chars);
+            if sim < min_sim {
+                continue;
+            }
+
+            if let Some(range) = self.char_window_to_located_range(hl_start, hl_end) {
+                let current_text: String = cand_chars.iter().collect();
+                matches.push(RewriteCandidate {
+                    range,
+                    current_text,
+                    similarity: (sim * 1000.0).round() / 1000.0,
+                });
+            }
+        }
+
+        match matches.len() {
+            0 => RelocationResult::Unmatched,
+            1 => {
+                let m = matches.remove(0);
+                RelocationResult::RewrittenInHighlight {
+                    range: m.range,
+                    current_text: m.current_text,
+                    similarity: m.similarity,
+                }
+            }
+            n => RelocationResult::Ambiguous { candidate_count: n },
+        }
+    }
+}
+
 /// Strictly relocates an annotation `SelectionGroup` inside `source_markdown`.
 /// Pure computation: never mutates disk or source text.
 pub fn relocate_selection_group(
     source_markdown: &str,
     group: &SelectionGroup,
 ) -> RelocationResult {
-    let exact_norm = normalize_visible_whitespace(&group.exact);
-    if exact_norm.is_empty() {
-        return RelocationResult::Unmatched;
-    }
-
-    let projected = project_markdown_to_visible_text(source_markdown);
-    if projected.text.is_empty() {
-        return RelocationResult::Unmatched;
-    }
-
-    let proj_chars: Vec<char> = projected.text.chars().collect();
-    let exact_chars: Vec<char> = exact_norm.chars().collect();
-    let prefix_chars: Vec<char> = normalize_visible_whitespace(&group.prefix)
-        .chars()
-        .collect();
-    let suffix_chars: Vec<char> = normalize_visible_whitespace(&group.suffix)
-        .chars()
-        .collect();
-
-    // Stage 1: Exact normalized visible-text candidates
-    let mut candidates: Vec<usize> = Vec::new();
-    if exact_chars.len() <= proj_chars.len() {
-        for start in 0..=(proj_chars.len() - exact_chars.len()) {
-            if proj_chars[start..start + exact_chars.len()] == exact_chars[..] {
-                candidates.push(start);
-            }
-        }
-    }
-
-    if candidates.len() == 1 {
-        let start = candidates[0];
-        let end = start + exact_chars.len();
-        let (p_ov, s_ov) = boundary_overlap(&proj_chars, start, end, &prefix_chars, &suffix_chars);
-
-        // AC-04 anti-misattach guard: if both recorded prefix and suffix are substantial
-        // and NEITHER has meaningful (>= 2 char) boundary overlap with the lone remaining match
-        // (ignoring coincidental single punctuation like `，` or `.`), refuse to attach.
-        let both_ctx_substantial =
-            prefix_chars.len() >= MIN_STRICT_CONTEXT_CHARS
-                && suffix_chars.len() >= MIN_STRICT_CONTEXT_CHARS;
-        if !(both_ctx_substantial && p_ov < 2 && s_ov < 2) {
-            if let Some(range) =
-                char_window_to_located_range(source_markdown, &projected.char_spans, start, end)
-            {
-                return RelocationResult::ExactMatch { range };
-            }
-        }
-    } else if candidates.len() > 1 {
-        let mut best_score = 0usize;
-        let mut best_indices: Vec<usize> = Vec::new();
-        for &start in &candidates {
-            let end = start + exact_chars.len();
-            let (p_ov, s_ov) =
-                boundary_overlap(&proj_chars, start, end, &prefix_chars, &suffix_chars);
-            let score = p_ov + s_ov;
-            if score > best_score {
-                best_score = score;
-                best_indices.clear();
-                best_indices.push(start);
-            } else if score == best_score {
-                best_indices.push(start);
-            }
-        }
-
-        if best_score > 0 && best_indices.len() == 1 {
-            let start = best_indices[0];
-            let end = start + exact_chars.len();
-            if let Some(range) =
-                char_window_to_located_range(source_markdown, &projected.char_spans, start, end)
-            {
-                return RelocationResult::ExactMatch { range };
-            }
-        }
-
-        return RelocationResult::Ambiguous {
-            candidate_count: candidates.len(),
-        };
-    }
-
-    // Stage 2: Detect in-place rewrites inside existing `==...==` highlight spans
-    detect_rewrite_in_highlights(
-        source_markdown,
-        &projected.char_spans,
-        &proj_chars,
-        &exact_chars,
-        &prefix_chars,
-        &suffix_chars,
-    )
+    PreparedSource::new(source_markdown).relocate(group)
 }
 
-fn detect_rewrite_in_highlights(
+/// Relocates a batch of `SelectionGroup`s against `source_markdown`, projecting the source once.
+pub fn relocate_selection_groups_batch(
     source_markdown: &str,
-    char_spans: &[(usize, usize)],
-    proj_chars: &[char],
-    exact_chars: &[char],
-    prefix_chars: &[char],
-    suffix_chars: &[char],
-) -> RelocationResult {
-    let fm_end = frontmatter_end_offset(source_markdown);
-    let fences = fenced_code_ranges(source_markdown);
-    let spans = find_highlight_spans_in_slice(&source_markdown[fm_end..]);
-
-    let is_short = exact_chars.len() <= SHORT_TEXT_MAX_CHARS;
-    let min_sim = if is_short {
-        SHORT_TEXT_MIN_SIMILARITY
-    } else {
-        MIN_REWRITE_SIMILARITY
-    };
-
-    struct RewriteCandidate {
-        range: LocatedRange,
-        current_text: String,
-        similarity: f64,
+    groups: &[SelectionGroup],
+) -> Vec<RelocationResult> {
+    if groups.is_empty() {
+        return Vec::new();
     }
-
-    let mut matches: Vec<RewriteCandidate> = Vec::new();
-
-    for rel_span in spans {
-        let abs_start = fm_end + rel_span.start;
-        let abs_end = fm_end + rel_span.end;
-        if is_offset_in_ranges(abs_start, &fences) {
-            continue;
-        }
-
-        // Map highlight byte span onto projected visible char indices
-        let first_idx = match char_spans.iter().position(|&(_, e)| e > abs_start) {
-            Some(i) => i,
-            None => continue,
-        };
-        let last_idx = match char_spans.iter().rposition(|&(s, _)| s < abs_end) {
-            Some(i) if i >= first_idx => i,
-            _ => continue,
-        };
-
-        let hl_start = first_idx;
-        let hl_end = last_idx + 1;
-        let cand_chars = &proj_chars[hl_start..hl_end];
-        if cand_chars.is_empty() {
-            continue;
-        }
-
-        let (p_ov, s_ov) =
-            boundary_overlap(proj_chars, hl_start, hl_end, prefix_chars, suffix_chars);
-        let p_ok = context_side_matches(p_ov, prefix_chars.len());
-        let s_ok = context_side_matches(s_ov, suffix_chars.len());
-
-        let context_ok = if is_short {
-            // Short phrases require both sides (when present) to match
-            (prefix_chars.is_empty() || p_ok) && (suffix_chars.is_empty() || s_ok) && (p_ok || s_ok)
-        } else {
-            p_ok || s_ok
-        };
-        if !context_ok {
-            continue;
-        }
-
-        let sim = dice_bigram_similarity(exact_chars, cand_chars);
-        if sim < min_sim {
-            continue;
-        }
-
-        if let Some(range) =
-            char_window_to_located_range(source_markdown, char_spans, hl_start, hl_end)
-        {
-            let current_text: String = cand_chars.iter().collect();
-            matches.push(RewriteCandidate {
-                range,
-                current_text,
-                similarity: (sim * 1000.0).round() / 1000.0,
-            });
-        }
-    }
-
-    match matches.len() {
-        0 => RelocationResult::Unmatched,
-        1 => {
-            let m = matches.remove(0);
-            RelocationResult::RewrittenInHighlight {
-                range: m.range,
-                current_text: m.current_text,
-                similarity: m.similarity,
-            }
-        }
-        n => RelocationResult::Ambiguous { candidate_count: n },
-    }
+    let prepared = PreparedSource::new(source_markdown);
+    groups.iter().map(|g| prepared.relocate(g)).collect()
 }
 
 fn context_side_matches(overlap: usize, total: usize) -> bool {
@@ -327,25 +406,6 @@ pub fn dice_bigram_similarity(a: &[char], b: &[char]) -> f64 {
     (2.0 * intersection as f64) / total as f64
 }
 
-fn char_window_to_located_range(
-    markdown: &str,
-    char_spans: &[(usize, usize)],
-    start_char: usize,
-    end_char: usize,
-) -> Option<LocatedRange> {
-    if start_char >= end_char || end_char > char_spans.len() {
-        return None;
-    }
-    let start_utf8 = char_spans[start_char].0;
-    let end_utf8 = char_spans[end_char - 1].1;
-    Some(LocatedRange {
-        start_utf16: utf8_to_utf16_offset(markdown, start_utf8),
-        end_utf16: utf8_to_utf16_offset(markdown, end_utf8),
-        start_utf8,
-        end_utf8,
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -415,6 +475,30 @@ mod tests {
                 assert!(range.end_utf16 > range.start_utf16);
             }
             other => panic!("expected ExactMatch for full blockquote paragraph, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn batch_relocation_matches_single_relocation_with_emoji_and_rewrites() {
+        let md = "# 🚀 标题\n\n前导文字 😀 ==中文高亮句子== 后续文字。\n\n> ==整段引用高亮内容。==\n\n改写前导 ==深度工作需要长期刻意练习== 改写后续。";
+        let groups = vec![
+            group("中文高亮句子", "前导文字 😀 ", " 后续文字。"),
+            group("整段引用高亮内容。", "后续文字。 ", " 改写前导"),
+            group("深度工作需要刻意练习", "改写前导 ", " 改写后续。"),
+            group("完全不存在的句子", "前文", "后文"),
+        ];
+        let batch = relocate_selection_groups_batch(md, &groups);
+        let singles: Vec<RelocationResult> = groups
+            .iter()
+            .map(|g| relocate_selection_group(md, g))
+            .collect();
+        assert_eq!(batch, singles);
+        // Verify UTF-16 offset accounts for surrogate pair emoji 🚀 (2 UTF-16 units) and 😀 (2 UTF-16 units)
+        if let RelocationResult::ExactMatch { range } = &batch[0] {
+            let expected_u16 = md[..range.start_utf8].encode_utf16().count();
+            assert_eq!(range.start_utf16, expected_u16);
+        } else {
+            panic!("expected ExactMatch for emoji-preceded highlight");
         }
     }
 }

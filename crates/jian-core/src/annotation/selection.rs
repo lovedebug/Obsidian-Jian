@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::anchor::{build_text_quote, LocatedRange};
-use crate::annotation::relocate::{relocate_selection_group, RelocationResult};
+use crate::annotation::relocate::{PreparedSource, RelocationResult};
 use crate::annotation::SelectionGroup;
 use crate::highlight::{plan_highlight_edits, AnchorMode, HighlightPlan, TextEdit};
 use crate::markdown::{
@@ -81,15 +81,18 @@ pub fn resolve_annotation_selection(
         return Err(JianError::EmptySelection);
     }
 
-    // 1. Relocate all existing SelectionGroups in this source note
+    // 1. Relocate all existing SelectionGroups in this source note (project source once)
     let mut located_groups: Vec<(&SelectionGroup, LocatedRange)> = Vec::new();
-    for g in existing_groups {
-        match relocate_selection_group(source_markdown, g) {
-            RelocationResult::ExactMatch { range }
-            | RelocationResult::RewrittenInHighlight { range, .. } => {
-                located_groups.push((g, range));
+    if !existing_groups.is_empty() {
+        let prepared = PreparedSource::new(source_markdown);
+        for g in existing_groups {
+            match prepared.relocate(g) {
+                RelocationResult::ExactMatch { range }
+                | RelocationResult::RewrittenInHighlight { range, .. } => {
+                    located_groups.push((g, range));
+                }
+                _ => {}
             }
-            _ => {}
         }
     }
 

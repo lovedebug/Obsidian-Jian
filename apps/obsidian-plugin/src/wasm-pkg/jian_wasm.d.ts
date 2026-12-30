@@ -69,6 +69,11 @@ export function plan_remove_highlight_json(request_json: string): string;
 export function relocate_annotation_group_json(request_json: string): string;
 
 /**
+ * Relocates a batch of SelectionGroups against one source Markdown, projecting once.
+ */
+export function relocate_annotation_groups_batch_json(request_json: string): string;
+
+/**
  * Renders an excerpt template preview (used in the Settings UI).
  */
 export function render_template_preview_json(request_json: string): string;
@@ -106,6 +111,7 @@ export interface InitOutput {
     readonly plan_highlight_only_json: (a: number, b: number) => [number, number];
     readonly plan_remove_highlight_json: (a: number, b: number) => [number, number];
     readonly relocate_annotation_group_json: (a: number, b: number) => [number, number];
+    readonly relocate_annotation_groups_batch_json: (a: number, b: number) => [number, number];
     readonly render_template_preview_json: (a: number, b: number) => [number, number];
     readonly resolve_annotation_selection_json: (a: number, b: number) => [number, number];
     readonly serialize_annotation_doc_json: (a: number, b: number) => [number, number];

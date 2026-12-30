@@ -14,6 +14,7 @@ import {
   plan_highlight_only_json,
   plan_remove_highlight_json,
   relocate_annotation_group_json,
+  relocate_annotation_groups_batch_json,
   render_template_preview_json,
   resolve_annotation_selection_json,
   serialize_annotation_doc_json,
@@ -387,6 +388,19 @@ export async function relocateAnnotationGroupWasm(
   return unwrapEnvelope<RelocationResult>(
     relocate_annotation_group_json(
       JSON.stringify({ source_markdown: sourceMarkdown, group }),
+    ),
+  );
+}
+
+export async function relocateAnnotationGroupsBatchWasm(
+  sourceMarkdown: string,
+  groups: SelectionGroup[],
+): Promise<RelocationResult[]> {
+  if (groups.length === 0) return [];
+  await ensureWasmReady();
+  return unwrapEnvelope<RelocationResult[]>(
+    relocate_annotation_groups_batch_json(
+      JSON.stringify({ source_markdown: sourceMarkdown, groups }),
     ),
   );
 }
