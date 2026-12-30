@@ -1,6 +1,6 @@
 # 批注与多处摘录
 
-- Status: Approved（2026-12-30 · lovedebug 批准；第 1 期实施规格见 [annotations-phase1.md](annotations-phase1.md)）
+- Status: Approved（2026-12-30 · lovedebug 批准；[第 1 期](annotations-phase1.md) Implemented · [第 2 期](annotations-phase2.md) Implemented）
 - 依据：[调研](../research/annotations.md)、[实验](../research/annotations-experiments.md)、[实现复核](../research/annotation-adr-review.md)、[ADR 0002–0007](../adr/README.md)、[崩溃恢复讨论 Issue](../issues/annotation-crash-recovery-log.md)。不改变当前已发布代码行为，待分期实现。
 - 已确认方向：
   1. **存储与命名（[ADR-0006](../adr/0006-annotation-storage.md)）**：每篇有批注的原文对应一份独立 Markdown；**禁止使用 `.` 开头的隐藏目录**，默认按需创建库根可见目录 `Annotations/`（高级设置可改为库内其他可见目录并自动迁移）；单层扁平命名为 `<清洗后的源笔记名>--<6位短标识>.jian.md`；执行防套娃与协议头识别两条硬规则；首版纯内存索引（500/5000 条实测若慢再在 V2 加持久化缓存，见 [PRD](../PRD.md)）；离线双 `.jian.md` 读时聚合展示 + 一键合并。

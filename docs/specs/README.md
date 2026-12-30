@@ -11,6 +11,7 @@
 |[版本更新](release-notes.md)|Implemented|更新提示与设置行为|
 |[批注](annotations.md)|Approved|全量批注架构、格式、UI、生命周期与 26 条验收用例|
 |[批注 · 第 1 期实施规格](annotations-phase1.md)|Implemented|第 1 期已落地：`*.jian.md` 往返解析、`sid`/`eid` 协议、路径校验、纯内存索引与合并|
+|[批注 · 第 2 期实施规格](annotations-phase2.md)|Implemented|第 2 期已落地：严格重定位与改写识别、选段级去重、部分重叠与剥离高亮、三级写入协调、V1 旧摘录按需绑定|
 
 Draft → In Review → Approved → Implementing → Implemented。批准前标明待定事项，实施前解决相关阻塞项。行为变化重新评审受影响部分，改变已接受决策另写 ADR。实现后补实际测试证据和未覆盖项。回溯规格的状态仅描述功能已存在。
 

@@ -61,6 +61,26 @@ export function extract_highlights_json(markdown) {
 }
 
 /**
+ * Scans an opened note for unambiguous V1 legacy `obsidian://jian` links matching indexed annotations.
+ * @param {string} request_json
+ * @returns {string}
+ */
+export function find_legacy_excerpt_candidates_json(request_json) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.find_legacy_excerpt_candidates_json(ptr0, len0);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * Resolves a W3C TextQuoteSelector back to exact UTF-16 character offsets in raw Markdown.
  * @param {string} request_json
  * @returns {string}
@@ -92,6 +112,26 @@ export function merge_annotation_docs_json(request_json) {
         const ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.merge_annotation_docs_json(ptr0, len0);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
+ * Merges a rendered excerpt into a target note using per-excerpt `source_path + sid` / `eid` deduplication (AC-08).
+ * @param {string} request_json
+ * @returns {string}
+ */
+export function merge_excerpt_scoped_json(request_json) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.merge_excerpt_scoped_json(ptr0, len0);
         deferred2_0 = ret[0];
         deferred2_1 = ret[1];
         return getStringFromWasm0(ret[0], ret[1]);
@@ -141,6 +181,26 @@ export function parse_jian_uri_json(uri) {
 }
 
 /**
+ * Computes a surgical UTF-16 edit to upgrade a legacy `obsidian://jian` link with `sid` and `eid`.
+ * @param {string} request_json
+ * @returns {string}
+ */
+export function patch_legacy_excerpt_uri_json(request_json) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.patch_legacy_excerpt_uri_json(ptr0, len0);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * Computes an atomic cross-paragraph capture plan (source edits + target note merge).
  * @param {string} request_json
  * @returns {string}
@@ -181,6 +241,46 @@ export function plan_highlight_only_json(request_json) {
 }
 
 /**
+ * Computes minimal UTF-16 edits to strip `==...==` highlight markers while preserving text (AC-12).
+ * @param {string} request_json
+ * @returns {string}
+ */
+export function plan_remove_highlight_json(request_json) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.plan_remove_highlight_json(ptr0, len0);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
+ * Strictly relocates an annotation SelectionGroup in source Markdown (exact, rewritten, ambiguous, or unmatched).
+ * @param {string} request_json
+ * @returns {string}
+ */
+export function relocate_annotation_group_json(request_json) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.relocate_annotation_group_json(ptr0, len0);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * Renders an excerpt template preview (used in the Settings UI).
  * @param {string} request_json
  * @returns {string}
@@ -192,6 +292,26 @@ export function render_template_preview_json(request_json) {
         const ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.render_template_preview_json(ptr0, len0);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
+ * Resolves a selection against existing annotation groups and native highlights (AC-15).
+ * @param {string} request_json
+ * @returns {string}
+ */
+export function resolve_annotation_selection_json(request_json) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.resolve_annotation_selection_json(ptr0, len0);
         deferred2_0 = ret[0];
         deferred2_1 = ret[1];
         return getStringFromWasm0(ret[0], ret[1]);

@@ -1,6 +1,10 @@
 pub mod format;
+pub mod legacy;
 pub mod merge;
 pub mod path;
+pub mod relocate;
+pub mod scoped_dedup;
+pub mod selection;
 
 use serde::{Deserialize, Serialize};
 
@@ -21,7 +25,7 @@ pub struct SelectionGroup {
     pub exact: String,
     pub prefix: String,
     pub suffix: String,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default)]
     pub excerpts: Vec<ExcerptRef>,
     #[serde(default)]
     pub orphaned: bool,

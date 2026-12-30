@@ -2,14 +2,20 @@ import {
   build_jian_uri_json,
   detect_duplicate_eids_json,
   extract_highlights_json,
+  find_legacy_excerpt_candidates_json,
   initSync,
   locate_quote_json,
   merge_annotation_docs_json,
+  merge_excerpt_scoped_json,
   parse_annotation_doc_json,
   parse_jian_uri_json,
+  patch_legacy_excerpt_uri_json,
   plan_capture_json,
   plan_highlight_only_json,
+  plan_remove_highlight_json,
+  relocate_annotation_group_json,
   render_template_preview_json,
+  resolve_annotation_selection_json,
   serialize_annotation_doc_json,
   validate_annotation_path_json,
 } from '../wasm-pkg/jian_wasm';
@@ -307,4 +313,168 @@ export async function validateAnnotationPathWasm(
   return unwrapEnvelope<ValidateAnnotationPathResult>(
     validate_annotation_path_json(JSON.stringify(request)),
   );
+}
+
+// --- Phase 2 Types & Wrappers ---
+
+export type RelocationResult =
+  | { status: 'exact_match'; range: LocatedMarkdownRange }
+  | {
+      status: 'rewritten_in_highlight';
+      range: LocatedMarkdownRange;
+      current_text: string;
+      similarity: number;
+    }
+  | { status: 'ambiguous'; candidate_count: number }
+  | { status: 'unmatched' };
+
+export type SelectionResolution =
+  | {
+      action: 'reuse_existing_group';
+      sid: string;
+      range: LocatedMarkdownRange;
+      exact: string;
+      prefix: string;
+      suffix: string;
+    }
+  | {
+      action: 'expand_existing_group';
+      sid: string;
+      highlight_plan: HighlightOnlyPlanResult;
+      exact: string;
+      prefix: string;
+      suffix: string;
+    }
+  | {
+      action: 'create_new_group';
+      highlight_plan: HighlightOnlyPlanResult;
+      exact: string;
+      prefix: string;
+      suffix: string;
+    }
+  | {
+      action: 'reject_cross_annotated_groups';
+      conflicting_sids: string[];
+    };
+
+export interface ExcerptIdentityPayload {
+  source_path: string;
+  sid?: string | null;
+  eid?: string | null;
+  prefix?: string | null;
+  suffix?: string | null;
+}
+
+export interface ScopedMergeResult {
+  content: string;
+  added: boolean;
+  duplicate: boolean;
+}
+
+export interface LegacyBindCandidate {
+  link_start_utf16: number;
+  link_end_utf16: number;
+  source_path: string;
+  sid: string;
+  exact: string;
+}
+
+export async function relocateAnnotationGroupWasm(
+  sourceMarkdown: string,
+  group: SelectionGroup,
+): Promise<RelocationResult> {
+  await ensureWasmReady();
+  return unwrapEnvelope<RelocationResult>(
+    relocate_annotation_group_json(
+      JSON.stringify({ source_markdown: sourceMarkdown, group }),
+    ),
+  );
+}
+
+export async function resolveAnnotationSelectionWasm(request: {
+  source_markdown: string;
+  source_path: string;
+  selection_start_utf16: number;
+  selection_end_utf16: number;
+  existing_groups: SelectionGroup[];
+}): Promise<SelectionResolution> {
+  await ensureWasmReady();
+  return unwrapEnvelope<SelectionResolution>(
+    resolve_annotation_selection_json(JSON.stringify(request)),
+  );
+}
+
+export async function planRemoveHighlightWasm(request: {
+  source_markdown: string;
+  selection_start_utf16: number;
+  selection_end_utf16: number;
+}): Promise<TextEdit[]> {
+  await ensureWasmReady();
+  return unwrapEnvelope<TextEdit[]>(plan_remove_highlight_json(JSON.stringify(request)));
+}
+
+export async function mergeExcerptScopedWasm(request: {
+  note_content: string;
+  section_heading: string;
+  article_heading: string;
+  rendered_excerpt: string;
+  raw_excerpt: string;
+  identity: ExcerptIdentityPayload;
+}): Promise<ScopedMergeResult> {
+  await ensureWasmReady();
+  return unwrapEnvelope<ScopedMergeResult>(merge_excerpt_scoped_json(JSON.stringify(request)));
+}
+
+export async function findLegacyExcerptCandidatesWasm(
+  targetMarkdown: string,
+  indexedDocs: AnnotationDocument[],
+): Promise<LegacyBindCandidate[]> {
+  await ensureWasmReady();
+  return unwrapEnvelope<LegacyBindCandidate[]>(
+    find_legacy_excerpt_candidates_json(
+      JSON.stringify({ target_markdown: targetMarkdown, indexed_docs: indexedDocs }),
+    ),
+  );
+}
+
+export async function patchLegacyExcerptUriWasm(request: {
+  target_markdown: string;
+  link_start_utf16: number;
+  link_end_utf16: number;
+  sid: string;
+  eid: string;
+}): Promise<TextEdit> {
+  await ensureWasmReady();
+  return unwrapEnvelope<TextEdit>(patch_legacy_excerpt_uri_json(JSON.stringify(request)));
+}
+
+// --- Sync WASM helpers (call ONLY after `await ensureWasmReady()`, e.g. inside `Vault.process`) ---
+
+export function parseAnnotationDocSync(markdown: string): AnnotationDocument {
+  return unwrapEnvelope<AnnotationDocument>(parse_annotation_doc_json(markdown));
+}
+
+export function serializeAnnotationDocSync(doc: AnnotationDocument): string {
+  return unwrapEnvelope<string>(serialize_annotation_doc_json(JSON.stringify(doc)));
+}
+
+export function mergeExcerptScopedSync(request: {
+  note_content: string;
+  section_heading: string;
+  article_heading: string;
+  rendered_excerpt: string;
+  raw_excerpt: string;
+  identity: ExcerptIdentityPayload;
+}): ScopedMergeResult {
+  return unwrapEnvelope<ScopedMergeResult>(merge_excerpt_scoped_json(JSON.stringify(request)));
+}
+
+export function patchLegacyExcerptUriSync(request: {
+  target_markdown: string;
+  link_start_utf16: number;
+  link_end_utf16: number;
+  sid: string;
+  eid: string;
+}): TextEdit {
+  return unwrapEnvelope<TextEdit>(patch_legacy_excerpt_uri_json(JSON.stringify(request)));
 }

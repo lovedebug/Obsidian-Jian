@@ -14,6 +14,11 @@ export function detect_duplicate_eids_json(docs_json: string): string;
 export function extract_highlights_json(markdown: string): string;
 
 /**
+ * Scans an opened note for unambiguous V1 legacy `obsidian://jian` links matching indexed annotations.
+ */
+export function find_legacy_excerpt_candidates_json(request_json: string): string;
+
+/**
  * Resolves a W3C TextQuoteSelector back to exact UTF-16 character offsets in raw Markdown.
  */
 export function locate_quote_json(request_json: string): string;
@@ -22,6 +27,11 @@ export function locate_quote_json(request_json: string): string;
  * Merges two `AnnotationDocument` files sharing the same `source_path` without losing text.
  */
 export function merge_annotation_docs_json(request_json: string): string;
+
+/**
+ * Merges a rendered excerpt into a target note using per-excerpt `source_path + sid` / `eid` deduplication (AC-08).
+ */
+export function merge_excerpt_scoped_json(request_json: string): string;
 
 /**
  * Parses a `*.jian.md` annotation document.
@@ -34,6 +44,11 @@ export function parse_annotation_doc_json(markdown: string): string;
 export function parse_jian_uri_json(uri: string): string;
 
 /**
+ * Computes a surgical UTF-16 edit to upgrade a legacy `obsidian://jian` link with `sid` and `eid`.
+ */
+export function patch_legacy_excerpt_uri_json(request_json: string): string;
+
+/**
  * Computes an atomic cross-paragraph capture plan (source edits + target note merge).
  */
 export function plan_capture_json(request_json: string): string;
@@ -44,9 +59,24 @@ export function plan_capture_json(request_json: string): string;
 export function plan_highlight_only_json(request_json: string): string;
 
 /**
+ * Computes minimal UTF-16 edits to strip `==...==` highlight markers while preserving text (AC-12).
+ */
+export function plan_remove_highlight_json(request_json: string): string;
+
+/**
+ * Strictly relocates an annotation SelectionGroup in source Markdown (exact, rewritten, ambiguous, or unmatched).
+ */
+export function relocate_annotation_group_json(request_json: string): string;
+
+/**
  * Renders an excerpt template preview (used in the Settings UI).
  */
 export function render_template_preview_json(request_json: string): string;
+
+/**
+ * Resolves a selection against existing annotation groups and native highlights (AC-15).
+ */
+export function resolve_annotation_selection_json(request_json: string): string;
 
 /**
  * Serializes an `AnnotationDocument` into human-readable `*.jian.md` Markdown.
@@ -65,13 +95,19 @@ export interface InitOutput {
     readonly build_jian_uri_json: (a: number, b: number) => [number, number];
     readonly detect_duplicate_eids_json: (a: number, b: number) => [number, number];
     readonly extract_highlights_json: (a: number, b: number) => [number, number];
+    readonly find_legacy_excerpt_candidates_json: (a: number, b: number) => [number, number];
     readonly locate_quote_json: (a: number, b: number) => [number, number];
     readonly merge_annotation_docs_json: (a: number, b: number) => [number, number];
+    readonly merge_excerpt_scoped_json: (a: number, b: number) => [number, number];
     readonly parse_annotation_doc_json: (a: number, b: number) => [number, number];
     readonly parse_jian_uri_json: (a: number, b: number) => [number, number];
+    readonly patch_legacy_excerpt_uri_json: (a: number, b: number) => [number, number];
     readonly plan_capture_json: (a: number, b: number) => [number, number];
     readonly plan_highlight_only_json: (a: number, b: number) => [number, number];
+    readonly plan_remove_highlight_json: (a: number, b: number) => [number, number];
+    readonly relocate_annotation_group_json: (a: number, b: number) => [number, number];
     readonly render_template_preview_json: (a: number, b: number) => [number, number];
+    readonly resolve_annotation_selection_json: (a: number, b: number) => [number, number];
     readonly serialize_annotation_doc_json: (a: number, b: number) => [number, number];
     readonly validate_annotation_path_json: (a: number, b: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;

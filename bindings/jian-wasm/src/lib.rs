@@ -3,11 +3,17 @@ use wasm_bindgen::prelude::*;
 
 use jian_core::anchor::{locate_quote_in_markdown, TextQuoteSelector};
 use jian_core::annotation::format::{parse_annotation_document, serialize_annotation_document};
+use jian_core::annotation::legacy::{find_legacy_excerpt_candidates, patch_legacy_excerpt_uri};
 use jian_core::annotation::merge::{detect_duplicate_eids, merge_annotation_documents};
 use jian_core::annotation::path::{
     build_annotation_filename, is_protected_annotation_file, validate_annotation_dir,
 };
-use jian_core::annotation::{AnnotationDocument, AnnotationParseError, PathError};
+use jian_core::annotation::relocate::relocate_selection_group;
+use jian_core::annotation::scoped_dedup::{merge_excerpt_into_note_scoped, ExcerptIdentity};
+use jian_core::annotation::selection::{plan_remove_highlight_edits, resolve_annotation_selection};
+use jian_core::annotation::{
+    AnnotationDocument, AnnotationParseError, PathError, SelectionGroup,
+};
 use jian_core::highlight::{plan_highlight_edits, AnchorMode};
 use jian_core::sync::extract_highlights;
 use jian_core::template::{render_excerpt_template, TemplateContext};
@@ -322,4 +328,147 @@ pub fn validate_annotation_path_json(request_json: &str) -> String {
         is_protected,
         filename,
     })
+}
+
+#[derive(Deserialize)]
+struct RelocateGroupRequest {
+    source_markdown: String,
+    group: SelectionGroup,
+}
+
+#[derive(Deserialize)]
+struct ResolveSelectionRequest {
+    source_markdown: String,
+    source_path: String,
+    selection_start_utf16: usize,
+    selection_end_utf16: usize,
+    #[serde(default)]
+    existing_groups: Vec<SelectionGroup>,
+}
+
+#[derive(Deserialize)]
+struct RemoveHighlightRequest {
+    source_markdown: String,
+    selection_start_utf16: usize,
+    selection_end_utf16: usize,
+}
+
+#[derive(Deserialize)]
+struct MergeExcerptScopedRequest {
+    note_content: String,
+    section_heading: String,
+    article_heading: String,
+    rendered_excerpt: String,
+    raw_excerpt: String,
+    identity: ExcerptIdentity,
+}
+
+#[derive(Deserialize)]
+struct FindLegacyCandidatesRequest {
+    target_markdown: String,
+    indexed_docs: Vec<AnnotationDocument>,
+}
+
+#[derive(Deserialize)]
+struct PatchLegacyUriRequest {
+    target_markdown: String,
+    link_start_utf16: usize,
+    link_end_utf16: usize,
+    sid: String,
+    eid: String,
+}
+
+/// Strictly relocates an annotation SelectionGroup in source Markdown (exact, rewritten, ambiguous, or unmatched).
+#[wasm_bindgen]
+pub fn relocate_annotation_group_json(request_json: &str) -> String {
+    let req: RelocateGroupRequest = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json("invalid_request", e.to_string()),
+    };
+    ok_json(relocate_selection_group(&req.source_markdown, &req.group))
+}
+
+/// Resolves a selection against existing annotation groups and native highlights (AC-15).
+#[wasm_bindgen]
+pub fn resolve_annotation_selection_json(request_json: &str) -> String {
+    let req: ResolveSelectionRequest = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json("invalid_request", e.to_string()),
+    };
+    match resolve_annotation_selection(
+        &req.source_markdown,
+        &req.source_path,
+        req.selection_start_utf16,
+        req.selection_end_utf16,
+        &req.existing_groups,
+    ) {
+        Ok(res) => ok_json(res),
+        Err(err) => jian_error_to_json(err),
+    }
+}
+
+/// Computes minimal UTF-16 edits to strip `==...==` highlight markers while preserving text (AC-12).
+#[wasm_bindgen]
+pub fn plan_remove_highlight_json(request_json: &str) -> String {
+    let req: RemoveHighlightRequest = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json("invalid_request", e.to_string()),
+    };
+    match plan_remove_highlight_edits(
+        &req.source_markdown,
+        req.selection_start_utf16,
+        req.selection_end_utf16,
+    ) {
+        Ok(edits) => ok_json(edits),
+        Err(err) => jian_error_to_json(err),
+    }
+}
+
+/// Merges a rendered excerpt into a target note using per-excerpt `source_path + sid` / `eid` deduplication (AC-08).
+#[wasm_bindgen]
+pub fn merge_excerpt_scoped_json(request_json: &str) -> String {
+    let req: MergeExcerptScopedRequest = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json("invalid_request", e.to_string()),
+    };
+    ok_json(merge_excerpt_into_note_scoped(
+        &req.note_content,
+        &req.section_heading,
+        &req.article_heading,
+        &req.rendered_excerpt,
+        &req.raw_excerpt,
+        &req.identity,
+    ))
+}
+
+/// Scans an opened note for unambiguous V1 legacy `obsidian://jian` links matching indexed annotations.
+#[wasm_bindgen]
+pub fn find_legacy_excerpt_candidates_json(request_json: &str) -> String {
+    let req: FindLegacyCandidatesRequest = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json("invalid_request", e.to_string()),
+    };
+    ok_json(find_legacy_excerpt_candidates(
+        &req.target_markdown,
+        &req.indexed_docs,
+    ))
+}
+
+/// Computes a surgical UTF-16 edit to upgrade a legacy `obsidian://jian` link with `sid` and `eid`.
+#[wasm_bindgen]
+pub fn patch_legacy_excerpt_uri_json(request_json: &str) -> String {
+    let req: PatchLegacyUriRequest = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json("invalid_request", e.to_string()),
+    };
+    match patch_legacy_excerpt_uri(
+        &req.target_markdown,
+        req.link_start_utf16,
+        req.link_end_utf16,
+        &req.sid,
+        &req.eid,
+    ) {
+        Ok(edit) => ok_json(edit),
+        Err(err) => annotation_error_to_json(err),
+    }
 }

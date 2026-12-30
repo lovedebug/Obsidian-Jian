@@ -1,0 +1,395 @@
+use std::collections::HashMap;
+
+use serde::{Deserialize, Serialize};
+
+use crate::anchor::{normalize_visible_whitespace, LocatedRange};
+use crate::annotation::SelectionGroup;
+use crate::markdown::{
+    fenced_code_ranges, find_highlight_spans_in_slice, frontmatter_end_offset,
+    is_offset_in_ranges, project_markdown_to_visible_text, utf8_to_utf16_offset,
+};
+
+/// Minimum context length (in normalized chars) required before enforcing zero-overlap rejection
+/// on a unique exact match (prevents AC-04 mis-attachment after deleting one of two identical phrases).
+pub const MIN_STRICT_CONTEXT_CHARS: usize = 4;
+
+/// Minimum boundary context overlap (chars OR ratio) to consider a highlighted block at the same location.
+pub const MIN_REWRITE_CONTEXT_CHARS: usize = 4;
+pub const MIN_REWRITE_CONTEXT_RATIO: f64 = 0.40;
+
+/// Minimum character bigram Sørensen–Dice similarity for rewrite detection inside an existing highlight.
+pub const MIN_REWRITE_SIMILARITY: f64 = 0.45;
+pub const SHORT_TEXT_MAX_CHARS: usize = 4;
+pub const SHORT_TEXT_MIN_SIMILARITY: f64 = 0.50;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum RelocationResult {
+    ExactMatch {
+        range: LocatedRange,
+    },
+    RewrittenInHighlight {
+        range: LocatedRange,
+        current_text: String,
+        similarity: f64,
+    },
+    Ambiguous {
+        candidate_count: usize,
+    },
+    Unmatched,
+}
+
+/// Strictly relocates an annotation `SelectionGroup` inside `source_markdown`.
+/// Pure computation: never mutates disk or source text.
+pub fn relocate_selection_group(
+    source_markdown: &str,
+    group: &SelectionGroup,
+) -> RelocationResult {
+    let exact_norm = normalize_visible_whitespace(&group.exact);
+    if exact_norm.is_empty() {
+        return RelocationResult::Unmatched;
+    }
+
+    let projected = project_markdown_to_visible_text(source_markdown);
+    if projected.text.is_empty() {
+        return RelocationResult::Unmatched;
+    }
+
+    let proj_chars: Vec<char> = projected.text.chars().collect();
+    let exact_chars: Vec<char> = exact_norm.chars().collect();
+    let prefix_chars: Vec<char> = normalize_visible_whitespace(&group.prefix)
+        .chars()
+        .collect();
+    let suffix_chars: Vec<char> = normalize_visible_whitespace(&group.suffix)
+        .chars()
+        .collect();
+
+    // Stage 1: Exact normalized visible-text candidates
+    let mut candidates: Vec<usize> = Vec::new();
+    if exact_chars.len() <= proj_chars.len() {
+        for start in 0..=(proj_chars.len() - exact_chars.len()) {
+            if proj_chars[start..start + exact_chars.len()] == exact_chars[..] {
+                candidates.push(start);
+            }
+        }
+    }
+
+    if candidates.len() == 1 {
+        let start = candidates[0];
+        let end = start + exact_chars.len();
+        let (p_ov, s_ov) = boundary_overlap(&proj_chars, start, end, &prefix_chars, &suffix_chars);
+
+        // AC-04 anti-misattach guard: if both recorded prefix and suffix are substantial
+        // and NEITHER has meaningful (>= 2 char) boundary overlap with the lone remaining match
+        // (ignoring coincidental single punctuation like `，` or `.`), refuse to attach.
+        let both_ctx_substantial =
+            prefix_chars.len() >= MIN_STRICT_CONTEXT_CHARS
+                && suffix_chars.len() >= MIN_STRICT_CONTEXT_CHARS;
+        if !(both_ctx_substantial && p_ov < 2 && s_ov < 2) {
+            if let Some(range) =
+                char_window_to_located_range(source_markdown, &projected.char_spans, start, end)
+            {
+                return RelocationResult::ExactMatch { range };
+            }
+        }
+    } else if candidates.len() > 1 {
+        let mut best_score = 0usize;
+        let mut best_indices: Vec<usize> = Vec::new();
+        for &start in &candidates {
+            let end = start + exact_chars.len();
+            let (p_ov, s_ov) =
+                boundary_overlap(&proj_chars, start, end, &prefix_chars, &suffix_chars);
+            let score = p_ov + s_ov;
+            if score > best_score {
+                best_score = score;
+                best_indices.clear();
+                best_indices.push(start);
+            } else if score == best_score {
+                best_indices.push(start);
+            }
+        }
+
+        if best_score > 0 && best_indices.len() == 1 {
+            let start = best_indices[0];
+            let end = start + exact_chars.len();
+            if let Some(range) =
+                char_window_to_located_range(source_markdown, &projected.char_spans, start, end)
+            {
+                return RelocationResult::ExactMatch { range };
+            }
+        }
+
+        return RelocationResult::Ambiguous {
+            candidate_count: candidates.len(),
+        };
+    }
+
+    // Stage 2: Detect in-place rewrites inside existing `==...==` highlight spans
+    detect_rewrite_in_highlights(
+        source_markdown,
+        &projected.char_spans,
+        &proj_chars,
+        &exact_chars,
+        &prefix_chars,
+        &suffix_chars,
+    )
+}
+
+fn detect_rewrite_in_highlights(
+    source_markdown: &str,
+    char_spans: &[(usize, usize)],
+    proj_chars: &[char],
+    exact_chars: &[char],
+    prefix_chars: &[char],
+    suffix_chars: &[char],
+) -> RelocationResult {
+    let fm_end = frontmatter_end_offset(source_markdown);
+    let fences = fenced_code_ranges(source_markdown);
+    let spans = find_highlight_spans_in_slice(&source_markdown[fm_end..]);
+
+    let is_short = exact_chars.len() <= SHORT_TEXT_MAX_CHARS;
+    let min_sim = if is_short {
+        SHORT_TEXT_MIN_SIMILARITY
+    } else {
+        MIN_REWRITE_SIMILARITY
+    };
+
+    struct RewriteCandidate {
+        range: LocatedRange,
+        current_text: String,
+        similarity: f64,
+    }
+
+    let mut matches: Vec<RewriteCandidate> = Vec::new();
+
+    for rel_span in spans {
+        let abs_start = fm_end + rel_span.start;
+        let abs_end = fm_end + rel_span.end;
+        if is_offset_in_ranges(abs_start, &fences) {
+            continue;
+        }
+
+        // Map highlight byte span onto projected visible char indices
+        let first_idx = match char_spans.iter().position(|&(_, e)| e > abs_start) {
+            Some(i) => i,
+            None => continue,
+        };
+        let last_idx = match char_spans.iter().rposition(|&(s, _)| s < abs_end) {
+            Some(i) if i >= first_idx => i,
+            _ => continue,
+        };
+
+        let hl_start = first_idx;
+        let hl_end = last_idx + 1;
+        let cand_chars = &proj_chars[hl_start..hl_end];
+        if cand_chars.is_empty() {
+            continue;
+        }
+
+        let (p_ov, s_ov) =
+            boundary_overlap(proj_chars, hl_start, hl_end, prefix_chars, suffix_chars);
+        let p_ok = context_side_matches(p_ov, prefix_chars.len());
+        let s_ok = context_side_matches(s_ov, suffix_chars.len());
+
+        let context_ok = if is_short {
+            // Short phrases require both sides (when present) to match
+            (prefix_chars.is_empty() || p_ok) && (suffix_chars.is_empty() || s_ok) && (p_ok || s_ok)
+        } else {
+            p_ok || s_ok
+        };
+        if !context_ok {
+            continue;
+        }
+
+        let sim = dice_bigram_similarity(exact_chars, cand_chars);
+        if sim < min_sim {
+            continue;
+        }
+
+        if let Some(range) =
+            char_window_to_located_range(source_markdown, char_spans, hl_start, hl_end)
+        {
+            let current_text: String = cand_chars.iter().collect();
+            matches.push(RewriteCandidate {
+                range,
+                current_text,
+                similarity: (sim * 1000.0).round() / 1000.0,
+            });
+        }
+    }
+
+    match matches.len() {
+        0 => RelocationResult::Unmatched,
+        1 => {
+            let m = matches.remove(0);
+            RelocationResult::RewrittenInHighlight {
+                range: m.range,
+                current_text: m.current_text,
+                similarity: m.similarity,
+            }
+        }
+        n => RelocationResult::Ambiguous { candidate_count: n },
+    }
+}
+
+fn context_side_matches(overlap: usize, total: usize) -> bool {
+    if total == 0 || overlap == 0 {
+        return false;
+    }
+    overlap >= MIN_REWRITE_CONTEXT_CHARS || (overlap as f64 / total as f64) >= MIN_REWRITE_CONTEXT_RATIO
+}
+
+/// Computes suffix-of-prefix and prefix-of-suffix boundary overlap lengths around `[start, end)`.
+fn boundary_overlap(
+    proj_chars: &[char],
+    start: usize,
+    end: usize,
+    prefix_chars: &[char],
+    suffix_chars: &[char],
+) -> (usize, usize) {
+    let mut p_ov = 0usize;
+    if !prefix_chars.is_empty() && start > 0 {
+        let mut p_i = prefix_chars.len();
+        let mut c_i = start;
+        while p_i > 0 && c_i > 0 && prefix_chars[p_i - 1] == proj_chars[c_i - 1] {
+            p_ov += 1;
+            p_i -= 1;
+            c_i -= 1;
+        }
+    }
+
+    let mut s_ov = 0usize;
+    if !suffix_chars.is_empty() && end < proj_chars.len() {
+        let max_s = suffix_chars.len().min(proj_chars.len() - end);
+        for k in 0..max_s {
+            if suffix_chars[k] == proj_chars[end + k] {
+                s_ov += 1;
+            } else {
+                break;
+            }
+        }
+    }
+
+    (p_ov, s_ov)
+}
+
+/// Sørensen–Dice similarity over character bigrams (works cleanly for both CJK and Latin).
+pub fn dice_bigram_similarity(a: &[char], b: &[char]) -> f64 {
+    if a.is_empty() && b.is_empty() {
+        return 1.0;
+    }
+    if a.is_empty() || b.is_empty() {
+        return 0.0;
+    }
+    if a == b {
+        return 1.0;
+    }
+    if a.len() < 2 || b.len() < 2 {
+        let mut common = 0usize;
+        let mut counts: HashMap<char, usize> = HashMap::new();
+        for &c in a {
+            *counts.entry(c).or_insert(0) += 1;
+        }
+        for &c in b {
+            if let Some(cnt) = counts.get_mut(&c) {
+                if *cnt > 0 {
+                    *cnt -= 1;
+                    common += 1;
+                }
+            }
+        }
+        return (2.0 * common as f64) / (a.len() + b.len()) as f64;
+    }
+
+    let mut bigrams: HashMap<(char, char), usize> = HashMap::with_capacity(a.len());
+    for win in a.windows(2) {
+        *bigrams.entry((win[0], win[1])).or_insert(0) += 1;
+    }
+    let mut intersection = 0usize;
+    for win in b.windows(2) {
+        if let Some(cnt) = bigrams.get_mut(&(win[0], win[1])) {
+            if *cnt > 0 {
+                *cnt -= 1;
+                intersection += 1;
+            }
+        }
+    }
+    let total = (a.len() - 1) + (b.len() - 1);
+    (2.0 * intersection as f64) / total as f64
+}
+
+fn char_window_to_located_range(
+    markdown: &str,
+    char_spans: &[(usize, usize)],
+    start_char: usize,
+    end_char: usize,
+) -> Option<LocatedRange> {
+    if start_char >= end_char || end_char > char_spans.len() {
+        return None;
+    }
+    let start_utf8 = char_spans[start_char].0;
+    let end_utf8 = char_spans[end_char - 1].1;
+    Some(LocatedRange {
+        start_utf16: utf8_to_utf16_offset(markdown, start_utf8),
+        end_utf16: utf8_to_utf16_offset(markdown, end_utf8),
+        start_utf8,
+        end_utf8,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn group(exact: &str, prefix: &str, suffix: &str) -> SelectionGroup {
+        SelectionGroup {
+            sid: "s-261230-k7m2a".into(),
+            exact: exact.into(),
+            prefix: prefix.into(),
+            suffix: suffix.into(),
+            excerpts: vec![],
+            orphaned: false,
+            archived: false,
+            notes: vec![],
+        }
+    }
+
+    #[test]
+    fn refuses_misattach_when_first_identical_phrase_is_deleted() {
+        // Original had two "同意" passages; first one was deleted, only second remains.
+        let md = "第一章讨论了背景。\n\n第八章关于工程实践的总结我完全==同意==，尤其是自动化测试部分。";
+        let g = group("同意", "第一章关于架构权衡的结论我非常", "，值得团队反复阅读。");
+        assert_eq!(relocate_selection_group(md, &g), RelocationResult::Unmatched);
+    }
+
+    #[test]
+    fn detects_minor_rewrite_inside_existing_highlight() {
+        let md = "第一章指出==深度工作需要长期刻意练习==，否则难以持续产出高质量作品。";
+        let g = group(
+            "深度工作需要刻意练习",
+            "第一章指出",
+            "，否则难以持续产出高质量作品。",
+        );
+        match relocate_selection_group(md, &g) {
+            RelocationResult::RewrittenInHighlight {
+                current_text,
+                similarity,
+                ..
+            } => {
+                assert_eq!(current_text, "深度工作需要长期刻意练习");
+                assert!(similarity >= MIN_REWRITE_SIMILARITY);
+            }
+            other => panic!("expected RewrittenInHighlight, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn returns_ambiguous_for_identical_context_duplicates() {
+        let md = "结论：==同意==。\n\n结论：==同意==。";
+        let g = group("同意", "结论：", "。");
+        assert_eq!(
+            relocate_selection_group(md, &g),
+            RelocationResult::Ambiguous { candidate_count: 2 }
+        );
+    }
+}
