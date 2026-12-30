@@ -153,6 +153,7 @@ const EN = {
   'notice.annotationProtected': 'Cannot capture or annotate a Jian annotation data file.',
   'notice.annotationDirInvalid': 'Invalid annotation folder: {reason}',
   'notice.annotationMigrated': 'Migrated {count} annotation file(s) to {dir}.',
+  'notice.annotationCorrupt': 'Annotation file "{name}" format error: please keep the Locate and timestamp links intact (your text is untouched; press Ctrl/Cmd+Z to undo).',
 } as const;
 
 export type TranslationKey = keyof typeof EN;
@@ -308,6 +309,7 @@ const ZH: Record<TranslationKey, string> = {
   'notice.annotationProtected': '该文件为 Jian 批注数据文件，禁止捕获或套娃批注。',
   'notice.annotationDirInvalid': '无效的批注目录：{reason}',
   'notice.annotationMigrated': '已将 {count} 份批注文件迁移至 {dir}。',
+  'notice.annotationCorrupt': '批注文件「{name}」格式异常：请保留「↗ 定位原文」与时间戳链接（当前内容已保留未覆盖，可按 Ctrl/Cmd+Z 撤销）。',
 };
 
 let localeOverride: Locale | null = null;

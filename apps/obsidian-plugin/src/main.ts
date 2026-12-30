@@ -153,6 +153,7 @@ export default class JianPlugin extends Plugin {
     );
 
     // Vault event sync for `*.jian.md` modifications, deletions, and source note renames
+    const lastCorruptNoticeAt = new Map<string, number>();
     this.registerEvent(
       this.app.vault.on('modify', (file) => {
         if (!(file instanceof TFile)) return;
@@ -160,6 +161,17 @@ export default class JianPlugin extends Plugin {
         if (this.annotationWriter.isRecentSelfWrite(file.path)) return;
         void this.app.vault.cachedRead(file).then(async (content) => {
           await this.annotationIndex.upsertFile(file.path, content);
+          const isCorrupt = this.annotationIndex
+            .getCorruptFiles()
+            .some((c) => c.filePath === file.path);
+          if (isCorrupt) {
+            const now = Date.now();
+            const prev = lastCorruptNoticeAt.get(file.path) ?? 0;
+            if (now - prev > 5000) {
+              lastCorruptNoticeAt.set(file.path, now);
+              new Notice(t('notice.annotationCorrupt', { name: file.basename }), 7000);
+            }
+          }
           this.refreshAnnotationViews();
         });
       }),
