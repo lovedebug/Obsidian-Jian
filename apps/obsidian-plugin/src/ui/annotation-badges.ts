@@ -122,36 +122,117 @@ export function refreshEditorAnnotationBadges(
 
   const sourcePath = view.file.path;
   const doc = index.getBySourcePath(sourcePath);
-  if (!doc || doc.groups.length === 0) return;
-
   const scrollerRect = scroller.getBoundingClientRect();
-  const highlights = Array.from(contentRoot.querySelectorAll<HTMLElement>('.cm-highlight'));
 
-  // Group contiguous `.cm-highlight` spans belonging to the same SelectionGroup
-  // and place one Style A superscript badge at the end of the last visible span.
-  const lastHighlightBySid = new Map<string, { el: HTMLElement; count: number }>();
+  // 1. Source note: group contiguous `.cm-highlight` spans belonging to the same SelectionGroup
+  if (doc && doc.groups.length > 0) {
+    const highlights = Array.from(contentRoot.querySelectorAll<HTMLElement>('.cm-highlight'));
+    const lastHighlightBySid = new Map<string, { el: HTMLElement; count: number }>();
 
-  for (const hl of highlights) {
-    const text = normalizeInlineText(hl.textContent ?? '');
-    if (!text) continue;
-    const matched = doc.groups.find(
-      (g) => g.notes.length > 0 && normalizeInlineText(g.exact).includes(text),
+    for (const hl of highlights) {
+      const text = normalizeInlineText(hl.textContent ?? '');
+      if (!text) continue;
+      const matched = doc.groups.find(
+        (g) => g.notes.length > 0 && normalizeInlineText(g.exact).includes(text),
+      );
+      if (!matched) continue;
+      lastHighlightBySid.set(matched.sid, { el: hl, count: matched.notes.length });
+    }
+
+    for (const [sid, { el: hl, count }] of lastHighlightBySid.entries()) {
+      appendOverlayBadge(overlay, scroller, scrollerRect, hl, count, sourcePath, sid, onClick);
+    }
+  }
+
+  // 2. Excerpt note (Daily Note / target note): render Style A badges beside `obsidian://jian?` links
+  const seenLinkElements = new Set<HTMLElement>();
+  const linkAnchors = Array.from(
+    contentRoot.querySelectorAll<HTMLAnchorElement>('a[href^="obsidian://jian?"]'),
+  );
+  for (const anchor of linkAnchors) {
+    const href = anchor.getAttribute('href');
+    if (!href) continue;
+    const resolved = resolveExcerptBadgeTarget(href, index);
+    if (!resolved) continue;
+    seenLinkElements.add(anchor);
+    appendOverlayBadge(
+      overlay,
+      scroller,
+      scrollerRect,
+      anchor,
+      resolved.count,
+      resolved.sourcePath,
+      resolved.sid,
+      onClick,
     );
-    if (!matched) continue;
-    lastHighlightBySid.set(matched.sid, { el: hl, count: matched.notes.length });
   }
 
-  for (const [sid, { el: hl, count }] of lastHighlightBySid.entries()) {
-    const hlRect = hl.getBoundingClientRect();
-    const x = Math.round(hlRect.right - scrollerRect.left + scroller.scrollLeft + 2);
-    const y = Math.round(hlRect.top - scrollerRect.top + scroller.scrollTop - 6);
-
-    const badge = createDomBadge(count, sourcePath, sid, onClick);
-    badge.classList.add('jian-ann-badge-overlay');
-    badge.style.setProperty('--jian-badge-x', `${x}px`);
-    badge.style.setProperty('--jian-badge-y', `${y}px`);
-    overlay.appendChild(badge);
+  // Fallback for Source Mode / active line where CM6 exposes raw `.cm-url` text instead of `<a>`
+  const urlSpans = Array.from(contentRoot.querySelectorAll<HTMLElement>('.cm-url'));
+  for (const span of urlSpans) {
+    if (seenLinkElements.has(span)) continue;
+    const raw = span.textContent ?? '';
+    const idx = raw.indexOf('obsidian://jian?');
+    if (idx === -1) continue;
+    const uri = raw.slice(idx).replace(/[>)\]\s]+$/, '');
+    const resolved = resolveExcerptBadgeTarget(uri, index);
+    if (!resolved) continue;
+    appendOverlayBadge(
+      overlay,
+      scroller,
+      scrollerRect,
+      span,
+      resolved.count,
+      resolved.sourcePath,
+      resolved.sid,
+      onClick,
+    );
   }
+}
+
+function appendOverlayBadge(
+  overlay: HTMLElement,
+  scroller: HTMLElement,
+  scrollerRect: DOMRect,
+  anchorEl: HTMLElement,
+  count: number,
+  sourcePath: string,
+  sid: string,
+  onClick: BadgeClickHandler,
+): void {
+  const rect = anchorEl.getBoundingClientRect();
+  const x = Math.round(rect.right - scrollerRect.left + scroller.scrollLeft + 2);
+  const y = Math.round(rect.top - scrollerRect.top + scroller.scrollTop - 6);
+
+  const badge = createDomBadge(count, sourcePath, sid, onClick);
+  badge.classList.add('jian-ann-badge-overlay');
+  badge.style.setProperty('--jian-badge-x', `${x}px`);
+  badge.style.setProperty('--jian-badge-y', `${y}px`);
+  overlay.appendChild(badge);
+}
+
+function resolveExcerptBadgeTarget(
+  uri: string,
+  index: AnnotationIndex,
+): { sourcePath: string; sid: string; count: number } | null {
+  const qIdx = uri.indexOf('?');
+  if (qIdx === -1) return null;
+  const params = new URLSearchParams(uri.slice(qIdx + 1));
+  let targetSource = params.get('file')?.trim() ?? '';
+  let targetSid = params.get('sid')?.trim() ?? '';
+  const eid = params.get('eid')?.trim() ?? '';
+
+  if ((!targetSid || !targetSource) && eid) {
+    const byEid = index.getByEid(eid);
+    if (byEid.length === 1) {
+      targetSource = targetSource || byEid[0].sourcePath;
+      targetSid = targetSid || byEid[0].sid;
+    }
+  }
+  if (!targetSource || !targetSid) return null;
+  const group = index.getGroupBySid(targetSource, targetSid);
+  if (!group || group.notes.length === 0) return null;
+  return { sourcePath: targetSource, sid: targetSid, count: group.notes.length };
 }
 
 function createDomBadge(

@@ -409,6 +409,28 @@ export class AnnotationWriteService {
     return { removedGroup, trashedFile: false };
   }
 
+  /** Registers a reverse `ExcerptRef` on an existing `SelectionGroup` without duplicating entries. */
+  async addExcerptRef(
+    annotationFile: TFile,
+    sid: string,
+    ref: ExcerptRef,
+  ): Promise<void> {
+    await ensureWasmReady();
+    this.markSelfWrite(annotationFile.path);
+    const nextContent = await this.app.vault.process(annotationFile, (latest) => {
+      const doc = parseAnnotationDocSync(latest);
+      const group = doc.groups.find((g) => g.sid === sid);
+      if (!group) return latest;
+      const exists = group.excerpts.some(
+        (ex) => ex.eid === ref.eid && ex.target_path === ref.target_path,
+      );
+      if (exists) return latest;
+      group.excerpts.push(ref);
+      return serializeAnnotationDocSync(doc);
+    });
+    await this.index.upsertFile(annotationFile.path, nextContent);
+  }
+
   /** Removes a linked excerpt reference and applies the same empty-group/empty-file cleanup rule. */
   async removeExcerptRef(
     annotationFile: TFile,

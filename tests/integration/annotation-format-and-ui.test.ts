@@ -110,8 +110,8 @@ describe('comment-free URI format, document-order insertion, overlay badges, and
 
     const md = await serializeAnnotationDocWasm(doc);
     expect(md).not.toContain('<!--');
-    expect(md).toContain('## s-261230-mio7q');
-    expect(md).toContain('> — [↗ 定位原文](<obsidian://jian?');
+    expect(md).not.toContain('> — [↗ 定位原文]');
+    expect(md).toContain('## [s-261230-mio7q](<obsidian://jian?');
     expect(md).toContain('1. 我认同这种方式 · [2026-12-30 15:42](<obsidian://jian?note=n-261230-mixav');
 
     const parsed = await parseAnnotationDocWasm(md);

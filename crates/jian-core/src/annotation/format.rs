@@ -15,9 +15,6 @@ const LEGACY_ANCHOR_COMMENT_PREFIX: &str = "<!-- jian:anchor ";
 const LEGACY_NOTE_COMMENT_PREFIX: &str = "<!-- jian:note ";
 const COMMENT_SUFFIX: &str = " -->";
 
-const ANCHOR_LINK_PREFIX: &str = "> — [↗ 定位原文](<";
-const ANCHOR_LINK_SUFFIX: &str = ">)";
-
 #[derive(Debug, Serialize, Deserialize)]
 struct LegacyAnchorCommentPayload {
     sid: String,
@@ -179,7 +176,8 @@ pub fn serialize_annotation_document(
 
     for group in &doc.groups {
         out.push('\n');
-        out.push_str(&format!("## {}\n", group.sid));
+        let anchor_uri = build_anchor_uri(&norm_source_path, group)?;
+        out.push_str(&format!("## [{}](<{anchor_uri}>)\n", group.sid));
 
         for line in group.exact.split('\n') {
             if line.is_empty() {
@@ -188,9 +186,6 @@ pub fn serialize_annotation_document(
                 out.push_str(&format!("> {line}\n"));
             }
         }
-
-        let anchor_uri = build_anchor_uri(&norm_source_path, group)?;
-        out.push_str(&format!("{ANCHOR_LINK_PREFIX}{anchor_uri}{ANCHOR_LINK_SUFFIX}\n"));
 
         if !group.notes.is_empty() {
             out.push('\n');
@@ -421,7 +416,7 @@ fn parse_clean_uri_body(
             continue;
         }
 
-        // New selection group (`## <sid>`)
+        // New selection group (`## [sid](<obsidian://jian?...>)` or legacy `## <sid>`)
         if let Some(heading_rest) = raw_line.strip_prefix("## ") {
             flush_group(
                 &mut groups,
@@ -431,10 +426,10 @@ fn parse_clean_uri_body(
                 &mut has_anchor,
                 line_no,
             )?;
-            let heading_sid = heading_rest.trim();
-            current_group = Some(SelectionGroup {
-                sid: if is_valid_sid(heading_sid) {
-                    heading_sid.to_string()
+            let heading_trimmed = heading_rest.trim();
+            let mut new_group = SelectionGroup {
+                sid: if is_valid_sid(heading_trimmed) {
+                    heading_trimmed.to_string()
                 } else {
                     String::new()
                 },
@@ -445,7 +440,12 @@ fn parse_clean_uri_body(
                 orphaned: false,
                 archived: false,
                 notes: Vec::new(),
-            });
+            };
+            if heading_trimmed.contains("obsidian://jian?") {
+                apply_anchor_uri_to_group(&mut new_group, heading_trimmed, line_no)?;
+                has_anchor = true;
+            }
+            current_group = Some(new_group);
             continue;
         }
 
@@ -453,49 +453,15 @@ fn parse_clean_uri_body(
             continue;
         };
 
-        // Anchor link line (`> — [↗ 定位原文](<obsidian://jian?...>)`)
+        // Backward-compatible anchor link line (`> — [↗ 定位原文](<obsidian://jian?...>)`)
         if !has_anchor && raw_line.trim().starts_with("> — [") && raw_line.contains("obsidian://jian?") {
-            let uri = extract_obsidian_jian_uri(raw_line).ok_or_else(|| {
-                AnnotationParseError::CorruptSyntax {
-                    line: line_no,
-                    message: "invalid anchor obsidian://jian URI".into(),
-                }
-            })?;
-            let parsed = parse_jian_protocol_uri(uri).ok_or_else(|| {
-                AnnotationParseError::CorruptSyntax {
-                    line: line_no,
-                    message: "failed to decode anchor obsidian://jian URI".into(),
-                }
-            })?;
-            let sid = parsed.sid.unwrap_or_else(|| group.sid.clone());
-            if !is_valid_sid(&sid) {
-                return Err(AnnotationParseError::CorruptSyntax {
-                    line: line_no,
-                    message: format!("invalid sid '{sid}'"),
-                });
-            }
-            group.sid = sid;
-            if let Some(q) = parsed.quote {
-                group.exact = q.exact;
-                group.prefix = q.prefix.unwrap_or_default();
-                group.suffix = q.suffix.unwrap_or_default();
-            }
-            if let Some(excerpts_json) = extract_query_param(uri, "excerpts") {
-                let parsed_excerpts: Vec<ExcerptRef> = serde_json::from_str(&excerpts_json)
-                    .map_err(|e| AnnotationParseError::CorruptSyntax {
-                        line: line_no,
-                        message: format!("invalid excerpts JSON in anchor URI: {e}"),
-                    })?;
-                group.excerpts = parsed_excerpts;
-            }
-            group.orphaned = extract_query_param(uri, "orphaned").as_deref() == Some("1");
-            group.archived = extract_query_param(uri, "archived").as_deref() == Some("1");
+            apply_anchor_uri_to_group(group, raw_line, line_no)?;
             has_anchor = true;
             continue;
         }
 
-        // Quote lines before anchor link
-        if !has_anchor {
+        // Quote lines before numbered notes begin
+        if current_note.is_none() {
             if let Some(rest) = raw_line.strip_prefix("> ") {
                 current_quote_lines.push(rest.to_string());
                 continue;
@@ -551,6 +517,49 @@ fn parse_clean_uri_body(
         source_title,
         groups,
     })
+}
+
+fn apply_anchor_uri_to_group(
+    group: &mut SelectionGroup,
+    raw_line: &str,
+    line_no: usize,
+) -> Result<(), AnnotationParseError> {
+    let uri = extract_obsidian_jian_uri(raw_line).ok_or_else(|| {
+        AnnotationParseError::CorruptSyntax {
+            line: line_no,
+            message: "invalid anchor obsidian://jian URI".into(),
+        }
+    })?;
+    let parsed = parse_jian_protocol_uri(uri).ok_or_else(|| {
+        AnnotationParseError::CorruptSyntax {
+            line: line_no,
+            message: "failed to decode anchor obsidian://jian URI".into(),
+        }
+    })?;
+    let sid = parsed.sid.unwrap_or_else(|| group.sid.clone());
+    if !is_valid_sid(&sid) {
+        return Err(AnnotationParseError::CorruptSyntax {
+            line: line_no,
+            message: format!("invalid sid '{sid}'"),
+        });
+    }
+    group.sid = sid;
+    if let Some(q) = parsed.quote {
+        group.exact = q.exact;
+        group.prefix = q.prefix.unwrap_or_default();
+        group.suffix = q.suffix.unwrap_or_default();
+    }
+    if let Some(excerpts_json) = extract_query_param(uri, "excerpts") {
+        let parsed_excerpts: Vec<ExcerptRef> = serde_json::from_str(&excerpts_json)
+            .map_err(|e| AnnotationParseError::CorruptSyntax {
+                line: line_no,
+                message: format!("invalid excerpts JSON in anchor URI: {e}"),
+            })?;
+        group.excerpts = parsed_excerpts;
+    }
+    group.orphaned = extract_query_param(uri, "orphaned").as_deref() == Some("1");
+    group.archived = extract_query_param(uri, "archived").as_deref() == Some("1");
+    Ok(())
 }
 
 fn parse_numbered_list_item(line: &str) -> Option<(usize, &str)> {
@@ -1000,8 +1009,8 @@ mod tests {
         // Zero HTML comments in Live Preview!
         assert!(!serialized.contains("<!--"));
         assert!(!serialized.contains("# [["));
-        assert!(serialized.contains("## s-261230-k7m2a"));
-        assert!(serialized.contains("> — [↗ 定位原文](<obsidian://jian?"));
+        assert!(!serialized.contains("> — [↗ 定位原文]"));
+        assert!(serialized.contains("## [s-261230-k7m2a](<obsidian://jian?"));
         assert!(serialized.contains("1. 第一段想法。 · [2026-12-30 10:15](<obsidian://jian?note=n-261230-3q8vn"));
         assert!(serialized.contains("2. 第二条简短想法。 · [2026-12-30 11:00](<obsidian://jian?note=n-261230-8k2pq"));
 

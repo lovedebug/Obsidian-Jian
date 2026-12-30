@@ -11,6 +11,7 @@ import {
   migrateAnnotationDirectory,
 } from './services/annotation-migration-service';
 import { AnnotationWriteService } from './services/annotation-write-service';
+import { setCaptureAnnotationBridge } from './services/capture-service';
 import { clearReadingViewHighlight } from './services/excerpt-anchor';
 import { t } from './services/i18n';
 import { handleJianProtocolUri } from './services/protocol-service';
@@ -52,6 +53,7 @@ export default class JianPlugin extends Plugin {
   async onload(): Promise<void> {
     await this.loadSettings();
     this.annotationWriter = new AnnotationWriteService(this.app, this.annotationIndex);
+    setCaptureAnnotationBridge({ index: this.annotationIndex, writer: this.annotationWriter });
 
     registerJianIcons();
 
@@ -327,6 +329,7 @@ export default class JianPlugin extends Plugin {
   }
 
   onunload(): void {
+    setCaptureAnnotationBridge(null);
     this.detachHighlightPopover?.();
     this.detachHighlightPopover = null;
     this.highlightPopover?.hide();

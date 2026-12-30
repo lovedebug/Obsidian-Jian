@@ -119,6 +119,11 @@ const EN = {
   'annotation.modal.excerptNone': 'Annotation only (no excerpt)',
   'annotation.modal.excerptDaily': 'Today\'s daily note',
   'annotation.modal.excerptDefault': 'Default note: {name}',
+  'annotation.modal.linkedTo': 'Linked: {names}',
+  'annotation.modal.addExcerpt': '+ Also excerpt to...',
+  'annotation.modal.addAnotherExcerpt': '+ Excerpt to another note...',
+  'annotation.modal.pickOtherNote': 'Choose any note...',
+  'annotation.modal.willExcerptTo': 'Also excerpt to: {name}',
   'annotation.modal.save': 'Save',
   'annotation.modal.cancel': 'Cancel',
 
@@ -282,6 +287,11 @@ const ZH: Record<TranslationKey, string> = {
   'annotation.modal.excerptNone': '仅保存批注（不摘录）',
   'annotation.modal.excerptDaily': '今日日记',
   'annotation.modal.excerptDefault': '默认笔记：{name}',
+  'annotation.modal.linkedTo': '已关联摘录：{names}',
+  'annotation.modal.addExcerpt': '+ 同时摘录到…',
+  'annotation.modal.addAnotherExcerpt': '+ 再摘录到…',
+  'annotation.modal.pickOtherNote': '选择其他笔记…',
+  'annotation.modal.willExcerptTo': '将同时摘录到：{name}',
   'annotation.modal.save': '保存',
   'annotation.modal.cancel': '取消',
 

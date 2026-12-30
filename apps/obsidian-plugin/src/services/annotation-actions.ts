@@ -131,12 +131,27 @@ export async function promptAddAnnotationForView(
   const defaultNote = resolveDefaultTargetFile(app, settings);
   const usableDefault = defaultNote && defaultNote.path !== file.path ? defaultNote : null;
   const sourceTitle = resolveSourceTitle(app, file, settings.useFrontmatterTitle);
+  const matchedGroup =
+    resolution.action === 'reuse_existing_group' || resolution.action === 'expand_existing_group'
+      ? existingGroups.find((g) => g.sid === resolution.sid) ?? null
+      : null;
+  const linkedExcerptNames = matchedGroup
+    ? Array.from(
+        new Set(
+          matchedGroup.excerpts.map((ex) =>
+            ex.target_path.split('/').pop()?.replace(/\.md$/i, '') ?? ex.target_path,
+          ),
+        ),
+      )
+    : [];
 
   new AnnotationEditorModal(app, {
     mode: 'create',
     quotePreview: resolution.exact,
+    sourceFilePath: file.path,
     defaultNoteName: usableDefault?.basename ?? null,
-    onSubmit: async ({ body, excerptDestination }) => {
+    linkedExcerptNames,
+    onSubmit: async ({ body, excerptDestination, customTargetFile }) => {
       let targetFile: TFile | null = null;
       if (excerptDestination === 'daily') {
         const daily = await prepareDailyNote(app, settings);
@@ -149,6 +164,8 @@ export async function promptAddAnnotationForView(
         }
       } else if (excerptDestination === 'default' && usableDefault) {
         targetFile = usableDefault;
+      } else if (excerptDestination === 'custom' && customTargetFile) {
+        targetFile = customTargetFile;
       }
 
       const now = currentClock();

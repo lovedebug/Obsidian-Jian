@@ -34,9 +34,8 @@ source_path: 阅读/深度工作.md
 source_tag: k7m2
 ---
 
-## s-261230-k7m2a
+## [s-261230-k7m2a](<obsidian://jian?file=%E9%98%85%E8%AF%BB%2F%E6%B7%B1%E5%BA%A6%E5%B7%A5%E4%BD%9C.md&sid=s-261230-k7m2a&quote=...>)
 > 深度工作需要刻意练习
-> — [↗ 定位原文](<obsidian://jian?file=%E9%98%85%E8%AF%BB%2F%E6%B7%B1%E5%BA%A6%E5%B7%A5%E4%BD%9C.md&sid=s-261230-k7m2a&quote=...>)
 
 1. 每天尝试两小时不被打断的深度工作。 · [2026-12-30 10:15](<obsidian://jian?note=n-261230-3q8vn&file=%E9%98%85%E8%AF%BB%2F%E6%B7%B1%E5%BA%A6%E5%B7%A5%E4%BD%9C.md&sid=s-261230-k7m2a&c=2026-12-30T10%3A15%3A00%2B08%3A00&u=2026-12-30T10%3A20%3A00%2B08%3A00>)
 
@@ -49,10 +48,10 @@ source_tag: k7m2
 ~~~
 
 - **零注释可读性与交互**：
-  - `# [[path|title]]` 保留源笔记双链，支持 Obsidian 反向链接面板直接关联并随重命名保持可读。
-  - 新建选段按原文中的位置顺序插入对应 `## <sid>` 位置（已有选段追加批注保持原地不动）。
-  - 所有机器元数据（`prefix`、`suffix`、`excerpts`、`orphaned`、`archived`、`note`、`created`/`updated`）全部编码在两个标准 `obsidian://jian` 链接的查询参数中，Live Preview 与 Reading View 下只显示干净的 `[↗ 定位原文]` 和 `[YYYY-MM-DD HH:MM]`。
-  - 点击 `[↗ 定位原文]` 跳转并定位原文高亮；点击 `[YYYY-MM-DD HH:MM]` 跳转定位原文高亮**并自动打开该选段的批注面板**（旧文件若日期链接不含 `file`/`sid`，通过内存索引按 `noteId` 自动反查补齐）。
+  - 省略多余的 `# [[...]]` 大标题与 `> — [↗ 定位原文]` 行；选段级定位链接与元数据直接挂在 `## [sid](<obsidian://jian?...>)` 标题上（同时只读向下兼容早期的 `> — [↗ 定位原文]` 行与 `<!-- jian:... -->` 注释文件）。
+  - 新建选段按原文中的位置顺序插入对应 `##` 位置（已有选段追加批注保持原地不动）。
+  - 所有机器元数据（`prefix`、`suffix`、`excerpts`、`orphaned`、`archived`、`note`、`created`/`updated`）全部编码在两个标准 `obsidian://jian` 链接的查询参数中，Live Preview 与 Reading View 下只显示干净的标题与 `[YYYY-MM-DD HH:MM]`。
+  - 点击 `## sid` 跳转并定位原文高亮；点击 `[YYYY-MM-DD HH:MM]` 跳转定位原文高亮**并自动打开该选段的批注气泡**（旧文件若日期链接不含 `file`/`sid`，通过内存索引按 `noteId` 自动反查补齐）。
 - **解析与防误改保护**：Rust 解析器线性单遍扫描，支持缩进续行的多段落、嵌套列表与围栏代码块（`` ``` `` / `~~~`）。若用户手改 `*.jian.md` 破坏了定位链接或时间戳链接，插件通过 `Vault.on('modify')` 弹出温和 `Notice` 提醒保留链接并建议 `Ctrl/Cmd+Z` 撤销（按文件 5 秒防抖，绝不自动覆盖用户内容）。
 
 对应默认摘录协议链接示意（可见渲染仍为 `[定位原文]`，仅在 URI 参数中携带 `sid` 与 `eid`）：
