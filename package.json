@@ -12,6 +12,7 @@
     "build": "npm run build:plugin && node scripts/sync-manifests.mjs",
     "build:all": "npm run build:wasm && npm run build",
     "dev": "npm --workspace=apps/obsidian-plugin run dev",
+    "dev-build": "npm run build:plugin && node scripts/dev-build.mjs",
     "typecheck": "npm --workspace=apps/obsidian-plugin run typecheck",
     "lint": "eslint apps/obsidian-plugin/src tests",
     "test:rust": "cargo test --workspace",
