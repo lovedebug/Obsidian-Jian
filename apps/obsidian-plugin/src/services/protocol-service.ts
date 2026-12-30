@@ -1,8 +1,9 @@
 import { App, MarkdownView, Notice, ObsidianProtocolData, TFile, WorkspaceLeaf, normalizePath } from 'obsidian';
 
+import type { AnnotationIndex } from './annotation-index';
 import { highlightTextQuoteInDom, parseTextQuote } from './excerpt-anchor';
 import { t } from './i18n';
-import { locateQuoteInMarkdownWasm } from './wasm-bridge';
+import { locateQuoteInMarkdownWasm, relocateAnnotationGroupWasm } from './wasm-bridge';
 
 function findOrCreateLeafForFile(app: App, file: TFile): WorkspaceLeaf {
   const existing = app.workspace.getLeavesOfType('markdown').find((leaf) => {
@@ -23,12 +24,13 @@ function waitTick(ms: number): Promise<void> {
 }
 
 /**
- * Handles `obsidian://jian?vault=...&file=...&section=...&quote=...` URIs registered via
- * `Plugin.registerObsidianProtocolHandler('jian', ...)`.
+ * Handles `obsidian://jian?vault=...&sid=...&eid=...&file=...&section=...&quote=...` URIs
+ * registered via `Plugin.registerObsidianProtocolHandler('jian', ...)`.
  */
 export async function handleJianProtocolUri(
   app: App,
   params: ObsidianProtocolData,
+  annotationIndex?: AnnotationIndex,
 ): Promise<void> {
   const rawFile = params.file?.trim();
   if (!rawFile) return;
@@ -49,11 +51,51 @@ export async function handleJianProtocolUri(
   const view = leaf.view;
   if (!(view instanceof MarkdownView)) return;
 
+  const sid = params.sid?.trim();
   const selector = parseTextQuote(params.quote);
   const section = params.section?.trim();
 
   // Give Obsidian's renderer / CodeMirror a brief frame to mount content.
   await waitTick(120);
+
+  // 1. Prioritize `sid` lookup via AnnotationIndex + strict relocation (AC-04, AC-26)
+  if (sid && annotationIndex) {
+    const group = annotationIndex.getGroupBySid(target.path, sid);
+    if (group) {
+      const sourceText =
+        view.getMode() === 'source'
+          ? view.editor.getValue()
+          : await app.vault.cachedRead(target);
+      const relocated = await relocateAnnotationGroupWasm(sourceText, group);
+      if (relocated.status === 'exact_match' || relocated.status === 'rewritten_in_highlight') {
+        if (view.getMode() === 'source') {
+          const from = view.editor.offsetToPos(relocated.range.start_utf16);
+          const to = view.editor.offsetToPos(relocated.range.end_utf16);
+          view.editor.setSelection(from, to);
+          view.editor.scrollIntoView({ from, to }, true);
+          view.editor.focus();
+          return;
+        }
+        const previewRoot = view.containerEl.querySelector<HTMLElement>('.markdown-preview-view');
+        const effectiveSelector = {
+          type: 'TextQuoteSelector' as const,
+          exact:
+            relocated.status === 'rewritten_in_highlight'
+              ? relocated.current_text
+              : group.exact,
+          prefix: group.prefix || undefined,
+          suffix: group.suffix || undefined,
+        };
+        if (previewRoot && highlightTextQuoteInDom(previewRoot, previewRoot, effectiveSelector)) {
+          return;
+        }
+      } else {
+        // Refused mis-attachment on deleted/ambiguous passage (AC-04)
+        new Notice(t('notice.excerptNotLocated'));
+        return;
+      }
+    }
+  }
 
   if (selector) {
     if (view.getMode() === 'preview') {

@@ -423,3 +423,218 @@
   align-items: center;
   gap: 8px;
 }
+
+/* --- Phase 3: Annotations UI (3-row popover, inline micro-badges, modal editor, side view & mobile sheet) --- */
+
+.jian-popover-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--background-modifier-border);
+}
+
+.jian-popover-action-danger:hover {
+  color: var(--text-error);
+}
+
+.jian-ann-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 1.4;
+  vertical-align: middle;
+  cursor: pointer;
+  color: var(--text-accent);
+  background: color-mix(in srgb, var(--interactive-accent) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--interactive-accent) 30%, transparent);
+  user-select: none;
+}
+
+.jian-ann-badge:hover {
+  background: color-mix(in srgb, var(--interactive-accent) 24%, transparent);
+}
+
+.jian-ann-badge-icon {
+  display: inline-flex;
+  width: 11px;
+  height: 11px;
+}
+
+.jian-ann-badge-icon svg {
+  width: 11px;
+  height: 11px;
+}
+
+.jian-annotation-modal-title {
+  margin-top: 0;
+  margin-bottom: 10px;
+}
+
+.jian-annotation-quote-preview {
+  margin: 0 0 12px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--interactive-accent);
+  background: var(--background-secondary);
+  border-radius: 4px;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.jian-annotation-textarea {
+  width: 100%;
+  min-height: 120px;
+  resize: vertical;
+  margin-bottom: 12px;
+  font-family: var(--font-text);
+}
+
+.jian-annotation-excerpt-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.jian-annotation-excerpt-label {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.jian-annotation-modal-actions,
+.jian-remove-highlight-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.jian-ann-side-view {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.jian-ann-side-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.jian-ann-side-title {
+  font-weight: 600;
+  font-size: var(--font-ui-medium);
+}
+
+.jian-ann-empty {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  padding: 12px 4px;
+}
+
+.jian-ann-group-card {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  padding: 10px;
+  margin-bottom: 10px;
+  background: var(--background-primary);
+}
+
+.jian-ann-group-quote {
+  margin: 0 0 8px;
+  padding: 4px 8px;
+  border-left: 3px solid var(--interactive-accent);
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.jian-ann-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  border-radius: 6px;
+  font-size: var(--font-ui-smaller);
+}
+
+.jian-ann-banner-warn {
+  background: color-mix(in srgb, var(--text-warning) 14%, transparent);
+}
+
+.jian-ann-banner-info {
+  background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
+}
+
+.jian-ann-banner-muted {
+  background: var(--background-secondary);
+}
+
+.jian-ann-diff-new {
+  font-weight: 600;
+}
+
+.jian-ann-diff-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.jian-ann-note-item {
+  padding: 8px 0;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.jian-ann-note-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.jian-ann-note-time {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.jian-ann-note-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.jian-ann-icon-btn {
+  padding: 2px 5px;
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-muted);
+}
+
+.jian-ann-icon-btn:hover {
+  color: var(--text-normal);
+}
+
+.jian-ann-icon-btn-danger:hover {
+  color: var(--text-error);
+}
+
+.jian-ann-btn-sm {
+  font-size: var(--font-ui-smaller);
+  padding: 3px 8px;
+  height: auto;
+}
+
+.jian-ann-group-footer {
+  margin-top: 6px;
+  display: flex;
+  justify-content: flex-end;
+}

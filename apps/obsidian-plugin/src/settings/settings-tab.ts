@@ -17,6 +17,7 @@ export interface MarginSettingsPlugin extends Plugin {
   settings: MarginSettings;
   saveSettings(): Promise<void>;
   openReleaseNotes(): void;
+  changeAnnotationDir?(newDir: string): Promise<string>;
 }
 
 interface ObsidianSettingsManager {
@@ -63,6 +64,22 @@ export class MarginSettingTab extends PluginSettingTab {
 
   async setControlValue(key: string, value: unknown): Promise<void> {
     const settingKey = key as SettingKey;
+    if (settingKey === 'annotationDir' && typeof value === 'string') {
+      const candidate = value.trim() || DEFAULT_SETTINGS.annotationDir;
+      if (this.plugin.changeAnnotationDir) {
+        try {
+          const normalized = await this.plugin.changeAnnotationDir(candidate);
+          this.plugin.settings.annotationDir = normalized;
+          await this.plugin.saveSettings();
+        } catch (err) {
+          const reason = err instanceof Error ? err.message : String(err);
+          new Notice(t('notice.annotationDirInvalid', { reason }));
+          this.update();
+        }
+        return;
+      }
+    }
+
     const settings = this.plugin.settings as unknown as Record<string, unknown>;
     settings[settingKey] = typeof value === 'string' && key !== 'excerptTemplate' && key !== 'sectionHeading' && key !== 'linkAlias' && key !== 'sourceFolderWhitelist'
       ? value.trim()
@@ -296,6 +313,16 @@ export class MarginSettingTab extends PluginSettingTab {
                   type: 'toggle',
                   key: 'useFrontmatterTitle',
                   defaultValue: DEFAULT_SETTINGS.useFrontmatterTitle,
+                },
+              },
+              {
+                name: t('settings.annotationDir.name'),
+                desc: t('settings.annotationDir.desc'),
+                control: {
+                  type: 'text',
+                  key: 'annotationDir',
+                  defaultValue: DEFAULT_SETTINGS.annotationDir,
+                  placeholder: DEFAULT_SETTINGS.annotationDir,
                 },
               },
               {

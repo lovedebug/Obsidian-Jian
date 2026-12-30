@@ -1,27 +1,80 @@
-import { MarkdownView, Plugin } from 'obsidian';
+import { MarkdownView, Notice, Platform, Plugin, TFile } from 'obsidian';
 
 import { registerCaptureCommandsAndMenus } from './commands/capture-commands';
+import {
+  promptAddAnnotationForView,
+  removeHighlightForView,
+} from './services/annotation-actions';
+import { AnnotationIndex } from './services/annotation-index';
+import {
+  handleSourceNoteRename,
+  migrateAnnotationDirectory,
+} from './services/annotation-migration-service';
+import { AnnotationWriteService } from './services/annotation-write-service';
 import { clearReadingViewHighlight } from './services/excerpt-anchor';
+import { t } from './services/i18n';
 import { handleJianProtocolUri } from './services/protocol-service';
-import { ensureWasmReady } from './services/wasm-bridge';
+import { ensureWasmReady, validateAnnotationPathWasm } from './services/wasm-bridge';
 import { MarginSettingTab, openHotkeysForJian } from './settings/settings-tab';
 import { DEFAULT_SETTINGS, MarginSettings } from './settings/types';
+import {
+  createEditorAnnotationBadgesExtension,
+  createReadingAnnotationPostProcessor,
+} from './ui/annotation-badges';
+import {
+  AnnotationSheetModal,
+  AnnotationViewDeps,
+  JIAN_ANNOTATIONS_VIEW_TYPE,
+  JianAnnotationSideView,
+} from './ui/annotation-view';
 import { HighlightPopoverController } from './ui/highlight-popover';
 import { registerJianIcons } from './ui/icons';
 import { ReleaseNotesModal } from './ui/release-notes-modal';
 
 export default class JianPlugin extends Plugin {
   settings: MarginSettings = { ...DEFAULT_SETTINGS };
+  annotationIndex = new AnnotationIndex();
+  annotationWriter!: AnnotationWriteService;
   private highlightPopover: HighlightPopoverController | null = null;
   private detachHighlightPopover: (() => void) | null = null;
 
   async onload(): Promise<void> {
     await this.loadSettings();
+    this.annotationWriter = new AnnotationWriteService(this.app, this.annotationIndex);
 
     registerJianIcons();
 
     // Warm up the inlined Rust WebAssembly core in the background.
     void ensureWasmReady();
+
+    const viewDeps: AnnotationViewDeps = {
+      app: this.app,
+      index: this.annotationIndex,
+      writer: this.annotationWriter,
+      getAnnotationDir: () => this.settings.annotationDir,
+      onRefreshViews: () => this.refreshAnnotationViews(),
+    };
+
+    const openAnnotationForBadge = (sourcePath: string, sid: string): void => {
+      if (Platform.isMobile) {
+        new AnnotationSheetModal(viewDeps, sourcePath, sid).open();
+      } else {
+        void this.activateAnnotationsSideView(sourcePath, sid);
+      }
+    };
+
+    this.registerView(
+      JIAN_ANNOTATIONS_VIEW_TYPE,
+      (leaf) => new JianAnnotationSideView(leaf, viewDeps),
+    );
+
+    this.registerMarkdownPostProcessor(
+      createReadingAnnotationPostProcessor(this.annotationIndex, openAnnotationForBadge),
+    );
+
+    this.registerEditorExtension(
+      createEditorAnnotationBadgesExtension(this.app, this.annotationIndex, openAnnotationForBadge),
+    );
 
     this.highlightPopover = new HighlightPopoverController(
       this.app,
@@ -30,6 +83,35 @@ export default class JianPlugin extends Plugin {
         this.settings.defaultTargetNote = path;
         await this.saveSettings();
       },
+      {
+        onAnnotate: async (view, target) => {
+          await promptAddAnnotationForView(
+            this.app,
+            this.settings,
+            this.annotationIndex,
+            this.annotationWriter,
+            view,
+            target,
+            () => this.refreshAnnotationViews(),
+          );
+        },
+        onRemoveHighlight: async (view, target) => {
+          await removeHighlightForView(
+            this.app,
+            this.annotationIndex,
+            this.annotationWriter,
+            view,
+            target,
+            () => this.refreshAnnotationViews(),
+          );
+        },
+        getAnnotationCount: (view) => {
+          const path = view.file?.path;
+          if (!path) return 0;
+          const doc = this.annotationIndex.getBySourcePath(path);
+          return doc ? doc.groups.reduce((acc, g) => acc + g.notes.length, 0) : 0;
+        },
+      },
     );
     this.detachHighlightPopover = this.highlightPopover.attach(document);
 
@@ -37,6 +119,9 @@ export default class JianPlugin extends Plugin {
       this.app.workspace.on('active-leaf-change', () => {
         const view = this.app.workspace.getActiveViewOfType(MarkdownView);
         this.highlightPopover?.seedEditorBaseline(view);
+        if (view?.file) {
+          this.syncSideViewToPath(view.file.path);
+        }
       }),
     );
 
@@ -48,6 +133,52 @@ export default class JianPlugin extends Plugin {
       }),
     );
 
+    // Vault event sync for `*.jian.md` modifications, deletions, and source note renames
+    this.registerEvent(
+      this.app.vault.on('modify', (file) => {
+        if (!(file instanceof TFile)) return;
+        if (!file.path.toLowerCase().endsWith('.jian.md')) return;
+        if (this.annotationWriter.isRecentSelfWrite(file.path)) return;
+        void this.app.vault.cachedRead(file).then(async (content) => {
+          await this.annotationIndex.upsertFile(file.path, content);
+          this.refreshAnnotationViews();
+        });
+      }),
+    );
+
+    this.registerEvent(
+      this.app.vault.on('delete', (file) => {
+        if (!(file instanceof TFile)) return;
+        if (!file.path.toLowerCase().endsWith('.jian.md')) return;
+        if (this.annotationWriter.isRecentSelfWrite(file.path)) return;
+        void this.annotationIndex.removeFile(file.path).then(() => {
+          this.refreshAnnotationViews();
+        });
+      }),
+    );
+
+    this.registerEvent(
+      this.app.vault.on('rename', (file, oldPath) => {
+        if (!(file instanceof TFile)) return;
+        if (file.path.toLowerCase().endsWith('.jian.md')) {
+          void this.annotationIndex.rebuild(this.app.vault, this.settings.annotationDir).then(() => {
+            this.refreshAnnotationViews();
+          });
+          return;
+        }
+        void handleSourceNoteRename(
+          this.app,
+          this.annotationIndex,
+          this.settings.annotationDir,
+          oldPath,
+          file.path,
+          file.basename,
+        ).then((changed) => {
+          if (changed) this.refreshAnnotationViews();
+        });
+      }),
+    );
+
     registerCaptureCommandsAndMenus(
       this,
       () => this.settings,
@@ -55,14 +186,73 @@ export default class JianPlugin extends Plugin {
       () => this.openReleaseNotes(),
     );
 
+    // Phase 3 Annotation Commands (zero hardcoded hotkeys per Obsidian guidelines)
+    this.addCommand({
+      id: 'add-annotation',
+      name: t('command.addAnnotation'),
+      icon: 'pencil',
+      checkCallback: (checking) => {
+        const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+        if (!view || !view.file) return false;
+        if (checking) return true;
+        void promptAddAnnotationForView(
+          this.app,
+          this.settings,
+          this.annotationIndex,
+          this.annotationWriter,
+          view,
+          undefined,
+          () => this.refreshAnnotationViews(),
+        );
+        return true;
+      },
+    });
+
+    this.addCommand({
+      id: 'open-annotations-panel',
+      name: t('command.openAnnotationsPanel'),
+      icon: 'message-square',
+      callback: () => {
+        const activePath = this.app.workspace.getActiveFile()?.path ?? null;
+        if (Platform.isMobile && activePath) {
+          new AnnotationSheetModal(viewDeps, activePath).open();
+        } else {
+          void this.activateAnnotationsSideView(activePath);
+        }
+      },
+    });
+
+    this.addCommand({
+      id: 'remove-highlight',
+      name: t('command.removeHighlight'),
+      icon: 'trash-2',
+      checkCallback: (checking) => {
+        const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+        if (!view || !view.file) return false;
+        if (checking) return true;
+        void removeHighlightForView(
+          this.app,
+          this.annotationIndex,
+          this.annotationWriter,
+          view,
+          undefined,
+          () => this.refreshAnnotationViews(),
+        );
+        return true;
+      },
+    });
+
     this.registerObsidianProtocolHandler('jian', (params) => {
-      void handleJianProtocolUri(this.app, params);
+      void handleJianProtocolUri(this.app, params, this.annotationIndex);
     });
 
     this.addSettingTab(new MarginSettingTab(this.app, this));
 
     this.app.workspace.onLayoutReady(() => {
       void this.maybeShowReleaseNotes();
+      void this.annotationIndex.rebuild(this.app.vault, this.settings.annotationDir).then(() => {
+        this.refreshAnnotationViews();
+      });
     });
   }
 
@@ -71,13 +261,66 @@ export default class JianPlugin extends Plugin {
     this.detachHighlightPopover = null;
     this.highlightPopover?.hide();
     this.highlightPopover = null;
+    this.annotationIndex.clear();
     clearReadingViewHighlight(document);
+  }
+
+  async changeAnnotationDir(newDir: string): Promise<string> {
+    const validated = await validateAnnotationPathWasm({ annotation_dir: newDir });
+    const res = await migrateAnnotationDirectory(
+      this.app,
+      this.annotationIndex,
+      this.settings.annotationDir,
+      validated.normalized_dir,
+    );
+    if (res.migratedCount > 0) {
+      new Notice(
+        t('notice.annotationMigrated', {
+          count: String(res.migratedCount),
+          dir: res.newDir,
+        }),
+      );
+    }
+    this.refreshAnnotationViews();
+    return res.newDir;
   }
 
   openReleaseNotes(): void {
     new ReleaseNotesModal(this.app, this.manifest.version, () => {
       openHotkeysForJian(this.app);
     }).open();
+  }
+
+  private async activateAnnotationsSideView(
+    sourcePath: string | null,
+    focusSid?: string,
+  ): Promise<void> {
+    const existing = this.app.workspace.getLeavesOfType(JIAN_ANNOTATIONS_VIEW_TYPE)[0];
+    const leaf = existing ?? this.app.workspace.getRightLeaf(false);
+    if (!leaf) return;
+    if (!existing) {
+      await leaf.setViewState({ type: JIAN_ANNOTATIONS_VIEW_TYPE, active: true });
+    }
+    await this.app.workspace.revealLeaf(leaf);
+    if (leaf.view instanceof JianAnnotationSideView) {
+      await leaf.view.setSource(sourcePath, focusSid);
+    }
+  }
+
+  private syncSideViewToPath(sourcePath: string): void {
+    for (const leaf of this.app.workspace.getLeavesOfType(JIAN_ANNOTATIONS_VIEW_TYPE)) {
+      if (leaf.view instanceof JianAnnotationSideView) {
+        void leaf.view.setSource(sourcePath);
+      }
+    }
+  }
+
+  private refreshAnnotationViews(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType(JIAN_ANNOTATIONS_VIEW_TYPE)) {
+      if (leaf.view instanceof JianAnnotationSideView) {
+        void leaf.view.render();
+      }
+    }
   }
 
   private async maybeShowReleaseNotes(): Promise<void> {

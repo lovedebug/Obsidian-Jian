@@ -36,6 +36,8 @@ export interface SaveAnnotationParams {
   noteBody: string;
   annotationDir: string;
   editor?: Editor | null;
+  /** Optional caller-supplied sid when pre-rendering a Tier 3 excerpt link for a new group. */
+  preferredSid?: string;
   /** Optional Tier 3 target excerpt write (only when user explicitly chooses to also excerpt). */
   excerptTarget?: {
     targetFile: TFile;
@@ -156,7 +158,9 @@ export class AnnotationWriteService {
     };
 
     const sid =
-      resolution.action === 'create_new_group' ? generateSid(now) : resolution.sid;
+      resolution.action === 'create_new_group'
+        ? params.preferredSid ?? generateSid(now)
+        : resolution.sid;
     const exact = resolution.exact;
     const prefix = resolution.prefix;
     const suffix = resolution.suffix;

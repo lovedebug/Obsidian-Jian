@@ -30,8 +30,14 @@ interface EditorWithCm {
   };
 }
 
+export interface PopoverAnnotationCallbacks {
+  onAnnotate: (view: MarkdownView, target: PopoverCaptureTarget) => Promise<void>;
+  onRemoveHighlight: (view: MarkdownView, target: PopoverCaptureTarget) => Promise<void>;
+  getAnnotationCount?: (view: MarkdownView, target: PopoverCaptureTarget) => number;
+}
+
 /**
- * Compact Obsidian-native capture popover (docs/specs/capture.md).
+ * Compact Obsidian-native 3-row capture & annotation popover (docs/specs/capture.md, docs/specs/annotations.md).
  * Triggered ONLY when:
  *   1. Right-clicking an existing highlight (`<mark>` in Reading View, `.cm-highlight` in Editing/Live Preview).
  *   2. Immediately after running the `Highlight selection` command.
@@ -47,6 +53,7 @@ export class HighlightPopoverController {
     private readonly app: App,
     private readonly getSettings: () => MarginSettings,
     private readonly onSetDefaultTargetNote: (path: string) => Promise<void>,
+    private readonly annotationCallbacks?: PopoverAnnotationCallbacks,
   ) {}
 
   attach(doc: Document): () => void {
@@ -412,6 +419,44 @@ export class HighlightPopoverController {
           explicitUtf16Range: target.explicitUtf16Range,
           explicitDomRange: target.explicitDomRange,
         });
+      });
+    }
+
+    // Row 3 (compact 3-row layout): [pencil] Add/View annotation | [trash-2] Remove highlight
+    if (this.annotationCallbacks) {
+      popover.createDiv({ cls: 'jian-popover-divider' });
+      const annRow = popover.createDiv({ cls: 'jian-popover-split' });
+      const count = this.annotationCallbacks.getAnnotationCount?.(view, target) ?? 0;
+
+      const annBtn = annRow.createDiv({
+        cls: 'jian-popover-item jian-popover-split-main',
+        attr: { role: 'menuitem', tabindex: '0' },
+      });
+      const annIcon = annBtn.createSpan({ cls: 'jian-popover-icon' });
+      setIcon(annIcon, count > 0 ? 'message-square' : 'pencil');
+      annBtn.createSpan({
+        cls: 'jian-popover-label',
+        text:
+          count > 0
+            ? t('popover.viewAnnotations', { count: String(count) })
+            : t('popover.addAnnotation'),
+      });
+      this.wireMenuItem(annBtn, async () => {
+        await this.annotationCallbacks!.onAnnotate(view, target);
+      });
+
+      const removeBtn = annRow.createDiv({
+        cls: 'jian-popover-action jian-popover-action-danger',
+        attr: {
+          role: 'menuitem',
+          tabindex: '0',
+          'aria-label': t('popover.removeHighlight'),
+          title: t('popover.removeHighlight'),
+        },
+      });
+      setIcon(removeBtn, 'trash-2');
+      this.wireMenuItem(removeBtn, async () => {
+        await this.annotationCallbacks!.onRemoveHighlight(view, target);
       });
     }
 

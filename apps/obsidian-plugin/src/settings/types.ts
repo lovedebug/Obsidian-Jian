@@ -27,6 +27,8 @@ export interface MarginSettings {
   useFrontmatterTitle: boolean;
   /** Optional newline- or comma-separated folders allowed for capture. Empty allows all notes. */
   sourceFolderWhitelist: string;
+  /** Visible vault-relative folder where flat `*.jian.md` annotation files are stored (default "Annotations"). */
+  annotationDir: string;
   /** Show a "What's new" modal once after upgrading to a new version of Margin. */
   showReleaseNotesOnUpdate: boolean;
   /** Internal tracker for the last version whose release notes were displayed. */
@@ -49,6 +51,7 @@ export const DEFAULT_SETTINGS: MarginSettings = {
   linkAlias: '',
   useFrontmatterTitle: false,
   sourceFolderWhitelist: '',
+  annotationDir: 'Annotations',
   showReleaseNotesOnUpdate: true,
   lastSeenVersion: '',
 };
