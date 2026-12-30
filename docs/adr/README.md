@@ -9,12 +9,12 @@
 |主题|有效状态|实现与验证|
 |---|---|---|
 |[0001 Rust 核心与内嵌 WASM](0001-rust-core-inlined-wasm.md)|Accepted|[架构](../ARCHITECTURE.md)|
-|[0002 插件身份与公共协议](0002-plugin-identity.md)|Accepted · `sid`/`eid` 协议扩展已确认（待实现）|[协议注册](../../apps/obsidian-plugin/src/main.ts) · [批注规格](../specs/annotations.md)|
-|[0003 原文定位与摘录快照](0003-source-anchoring.md)|Accepted · 改写提示已确认，定位阈值 Proposed|[定位规格](../specs/source-anchoring.md)|
-|[0004 摘录去重的范围与依据](0004-excerpt-dedup.md)|Accepted · 单条选段去重扩展 Proposed|[捕获规格 C2](../specs/capture.md) · [批注 AC-08](../specs/annotations.md)|
-|[0005 多文件写入与故障恢复](0005-write-consistency.md)|Accepted · 批注分级恢复 Proposed|[捕获规格 C3](../specs/capture.md) · [批注 AC-06](../specs/annotations.md)|
-|[0006 批注持久化与可重建索引](0006-annotation-storage.md)|可见目录 `Annotations/`、扁平 `*.jian.md` 与双向关联已确认 · 字段语法 Proposed|[批注规格 AC-05、AC-18–26](../specs/annotations.md)|
-|[0007 选段、摘录与批注的身份及生命周期](0007-annotation-lifecycle.md)|自动高亮、整处归属、可选摘录与禁套娃已确认 · 最终清理 Proposed|[批注规格](../specs/annotations.md)|
+|[0002 插件身份与公共协议](0002-plugin-identity.md)|Accepted（含 `sid`/`eid` 协议扩展，待实现）|[协议注册](../../apps/obsidian-plugin/src/main.ts) · [批注规格](../specs/annotations.md)|
+|[0003 原文定位与摘录快照](0003-source-anchoring.md)|Accepted（含逐条更新快照，重定位阈值实现期定稿）|[定位规格](../specs/source-anchoring.md)|
+|[0004 摘录去重的范围与依据](0004-excerpt-dedup.md)|Accepted（含 `source_path + sid` 单条摘录去重扩展，待实现）|[捕获规格 C2](../specs/capture.md) · [批注 AC-08](../specs/annotations.md)|
+|[0005 多文件写入与故障恢复](0005-write-consistency.md)|Accepted（含三级顺序写入；崩溃日志见[独立 Issue](../issues/annotation-crash-recovery-log.md)）|[捕获规格 C3](../specs/capture.md) · [批注 AC-06](../specs/annotations.md)|
+|[0006 批注持久化与可重建索引](0006-annotation-storage.md)|Accepted（待分期实现）|[批注规格](../specs/annotations.md) · [第 1 期规格](../specs/annotations-phase1.md)|
+|[0007 选段、摘录与批注的身份及生命周期](0007-annotation-lifecycle.md)|Accepted（待分期实现）|[批注规格](../specs/annotations.md) · [第 1 期规格](../specs/annotations-phase1.md)|
 
 ## 修订规则
 

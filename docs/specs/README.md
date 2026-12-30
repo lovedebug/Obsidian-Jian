@@ -9,7 +9,8 @@
 |[高亮和摘录](capture.md)|Implemented|既有功能的回溯规格，记录代码与历史要求的差异|
 |[原文定位](source-anchoring.md)|Implemented / Draft|分开描述现状和拟议防护|
 |[版本更新](release-notes.md)|Implemented|更新提示与设置行为|
-|[批注](annotations.md)|Draft|已知目标、候选设计、阻塞项和验收用例|
+|[批注](annotations.md)|Approved|全量批注架构、格式、UI、生命周期与 26 条验收用例|
+|[批注 · 第 1 期实施规格](annotations-phase1.md)|In Review|第 1 期编码规格：`*.jian.md` 往返解析、`sid`/`eid` 协议、路径校验、纯内存索引与合并（待确认后编码）|
 
 Draft → In Review → Approved → Implementing → Implemented。批准前标明待定事项，实施前解决相关阻塞项。行为变化重新评审受影响部分，改变已接受决策另写 ADR。实现后补实际测试证据和未覆盖项。回溯规格的状态仅描述功能已存在。
 

@@ -1,8 +1,8 @@
 # 0006 批注持久化与可重建索引
 
-- Status: Proposed
-- 适用范围：库内持久化与双向关联载体（1C）、可见目录 `Annotations/`（禁止点目录）、单层扁平命名（2A）、防套娃硬规则与目录自动迁移已确认。文件内部具体语法细节与索引引擎待规格评审，功能尚未实现。
-- [批注规格 AC-05、AC-18 至 AC-26](../specs/annotations.md)
+- Status: Accepted（2026-12-30 · lovedebug 批准，待分期实现）
+- 适用范围：库内持久化与双向关联载体（1C）、可见目录 `Annotations/`（禁止点目录）、单层扁平命名（2A）、防套娃与协议头识别硬规则、纯内存索引起步、可读 Markdown + 隐藏 JSON 注释格式、离线双 `.jian.md` 聚合与一键合并、目录自动迁移均已批准。
+- [批注规格 AC-05、AC-18 至 AC-26](../specs/annotations.md) · [第 1 期规格](../specs/annotations-phase1.md)
 
 [调研](../research/annotations.md) · [实验与限制](../research/annotations-experiments.md)
 
@@ -52,7 +52,7 @@ Agent recommendation: 采用每篇有批注的来源一份 Markdown。批注正�
 
 - **同步与宿主 API 统一**：Obsidian Sync、iCloud Drive、Git 均默认纳入同步；全部读写、监听与删除统一走标准 `Vault` API（`Vault.process`、`Vault.on('modify' | 'rename' | 'delete')`）与 `FileManager.trashFile`（删除进回收站），无需 `DataAdapter` 隐藏目录双后端和窗口聚焦轮询。
 - **文件树与搜索可见性**：首次保存批注后文件树会出现 `Annotations/`。`.jian.md` 后缀避免污染现有 `[[笔记名]]` 最短路径双链。若用户不希望批注数据文件出现在全局搜索或关系图谱中，可在设置说明引导将 `Annotations/` 加入 Obsidian 原生“设置 → 文件与链接 → 排除文件（Excluded files）”（仅过滤搜索/图谱并对快速切换降权，不影响任何同步服务）。
-- **并发与性能**：同一来源在多端同时修改批注仍可能产生单文件合并冲突。按来源单层扁平文件的 500/5000 条冷启动与重建耗时仍需在实现阶段实测。
+- **多端并发首次建档与索引策略**：若两台设备离线同时为同一篇新源笔记创建批注导致出现两份 `source_path` 相同的 `*.jian.md` 文件，索引按 `source_path` 聚合完整展示，不静默删除任何文件，并在批注视图提供「一键合并」按钮（去重合并后将冗余文件移入回收站）。首版索引采用纯内存重建，500/5000 条实测若冷启动偏慢再在后续版本引入可重建本地持久化缓存（已记入 [PRD V2 Roadmap](../PRD.md)）。内部字段语法采用 YAML frontmatter + `##` 选段小节 + 隐藏 JSON HTML 注释 + `###` 多段/列表/代码块批注分块（含 `created`/`updated` 时间戳），兼顾停用插件后的可读性与零转义歧义。
 
 ## 变更目录
 
@@ -77,3 +77,4 @@ Agent recommendation: 采用每篇有批注的来源一份 Markdown。批注正�
 - 2026-12-29 · 默认目录保持 `.annotations/`。Git 同步推荐沿用默认目录，Obsidian Sync 推荐 `Annotations/`。
 - 2026-12-29 · 确认批注目录由同一仓库的多台设备共享。
 - 2026-12-30 · 维护者评审确认三项收口决定：① 关联载体采用方案 1C（批注文件反向表 + `obsidian://jian` 标准参数 `sid`/`eid`），确认库内持久数据与可重建索引；② 命名采用方案 2A（单层扁平 `<源笔记名>--<6位短标识>.jian.md`）并加入防套娃与协议头识别两条硬规则；③ 废止隐藏目录 `.annotations/`，改为禁止使用 `.` 开头的隐藏目录、默认按需创建可见目录 `Annotations/`，统一使用标准 `Vault` API。
+- 2026-12-30 · 维护者确认：① 首版采用纯内存索引，500/5000 条实测若慢再在 V2 Roadmap 中增加持久化缓存；② `*.jian.md` 内部采用隐藏 JSON 注释元数据 + `###` 独立分块以支持多段落/列表/代码块及创建/更新时间并保持停用后可读；③ 离线双 `.jian.md` 文件采用读时聚合展示 + 一键合并（冗余文件进回收站）。

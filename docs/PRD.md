@@ -39,6 +39,7 @@
 
 ### V2 — Connect (Synchronization & CLI)
 - Event-driven Markdown sync: detect highlight edits, deletions (mark stale rather than silently deleting user notes), and source file renames.
+- Annotation index persistence (conditional): start with an in-memory index rebuilt from `Annotations/*.jian.md`; if 500/5000-record real-device benchmarks show slow cold starts, add a rebuildable persistent local cache.
 - `jian-cli`: standalone binary compiled from `jian-core` for terminal and AI Agent automation.
 - Batch export / backlink audit commands.
 
