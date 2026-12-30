@@ -521,10 +521,21 @@ export class AnnotationThreadPopover {
     setIcon(expandBtn, 'maximize-2');
     expandBtn.addEventListener('click', () => {
       const draft = input.value;
+      const annFilePath = this.deps.index.getFilesForSource(sourceFile.path)[0]?.filePath ?? null;
       new AnnotationEditorModal(this.deps.app, {
         mode: 'create',
         quotePreview: group.exact,
         initialBody: draft,
+        sourceFilePath: sourceFile.path,
+        onOpenInNote: annFilePath
+          ? async (draftBody) => {
+              if (draftBody) {
+                input.value = '';
+                await submitQuick(draftBody);
+              }
+              await this.deps.app.workspace.openLinkText(annFilePath, '', false);
+            }
+          : undefined,
         onSubmit: async ({ body }) => {
           input.value = '';
           await submitQuick(body);

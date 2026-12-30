@@ -224,6 +224,38 @@ async function renderGroupCard(params: {
       new AnnotationEditorModal(deps.app, {
         mode: 'create',
         quotePreview: group.exact,
+        sourceFilePath: sourceFile.path,
+        onOpenInNote: async (draftBody) => {
+          if (draftBody) {
+            const md = await deps.app.vault.cachedRead(sourceFile);
+            const rangeStart =
+              relocation &&
+              (relocation.status === 'exact_match' ||
+                relocation.status === 'rewritten_in_highlight')
+                ? relocation.range.start_utf16
+                : 0;
+            const rangeEnd =
+              relocation &&
+              (relocation.status === 'exact_match' ||
+                relocation.status === 'rewritten_in_highlight')
+                ? relocation.range.end_utf16
+                : 0;
+            if (rangeEnd > rangeStart) {
+              await deps.writer.saveAnnotation({
+                sourceFile,
+                sourceTitle: sourceFile.basename,
+                sourceMarkdown: md,
+                selectionStartUtf16: rangeStart,
+                selectionEndUtf16: rangeEnd,
+                noteBody: draftBody,
+                annotationDir: deps.getAnnotationDir(),
+              });
+              onDidMutate();
+              deps.onRefreshViews();
+            }
+          }
+          await deps.app.workspace.openLinkText(primaryAnnFile.path, '', false);
+        },
         onSubmit: async ({ body }) => {
           const md = await deps.app.vault.cachedRead(sourceFile);
           const rangeStart =
@@ -294,6 +326,15 @@ async function renderNoteItem(params: {
         mode: 'edit',
         quotePreview: group.exact,
         initialBody: note.body,
+        sourceFilePath: primaryAnnFile.path,
+        onOpenInNote: async (draftBody) => {
+          if (draftBody && draftBody !== note.body.trim()) {
+            await deps.writer.updateNote(primaryAnnFile, group.sid, note.id, draftBody);
+            onDidMutate();
+            deps.onRefreshViews();
+          }
+          await deps.app.workspace.openLinkText(primaryAnnFile.path, '', false);
+        },
         onSubmit: async ({ body }) => {
           await deps.writer.updateNote(primaryAnnFile, group.sid, note.id, body);
           new Notice(t('notice.annotationUpdated'));

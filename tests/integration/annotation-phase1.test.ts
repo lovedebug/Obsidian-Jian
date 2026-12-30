@@ -88,7 +88,8 @@ describe('annotations phase 1 (real WASM)', () => {
     expect(serialized).not.toContain('<!--');
     expect(serialized).not.toContain('# [[');
     expect(serialized).not.toContain('> — [↗ 定位原文]');
-    expect(serialized).toContain(`## [${doc.groups[0].sid}](<obsidian://jian?`);
+    expect(serialized).not.toContain(`## [${doc.groups[0].sid}]`);
+    expect(serialized).toContain('> [!quote] [↗](<obsidian://jian?');
 
     const parsed = await parseAnnotationDocWasm(serialized);
     expect(parsed).toEqual(doc);

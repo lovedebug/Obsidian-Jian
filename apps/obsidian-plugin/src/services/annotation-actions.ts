@@ -145,12 +145,33 @@ export async function promptAddAnnotationForView(
       )
     : [];
 
+  const existingAnnPath = index.getFilesForSource(file.path)[0]?.filePath ?? null;
+
   new AnnotationEditorModal(app, {
     mode: 'create',
     quotePreview: resolution.exact,
     sourceFilePath: file.path,
     defaultNoteName: usableDefault?.basename ?? null,
     linkedExcerptNames,
+    onOpenInNote: async (draftBody) => {
+      let openPath = existingAnnPath;
+      if (draftBody) {
+        const res = await writer.saveAnnotation({
+          sourceFile: file,
+          sourceTitle,
+          sourceMarkdown: sel.markdown,
+          selectionStartUtf16: sel.start,
+          selectionEndUtf16: sel.end,
+          noteBody: draftBody,
+          annotationDir: settings.annotationDir,
+        });
+        openPath = res.annotationFilePath;
+        onDidMutate();
+      }
+      if (openPath) {
+        await app.workspace.openLinkText(openPath, '', false);
+      }
+    },
     onSubmit: async ({ body, excerptDestination, customTargetFile }) => {
       let targetFile: TFile | null = null;
       if (excerptDestination === 'daily') {
