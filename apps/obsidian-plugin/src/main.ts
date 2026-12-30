@@ -274,7 +274,13 @@ export default class JianPlugin extends Plugin {
     });
 
     this.registerObsidianProtocolHandler('jian', (params) => {
-      void handleJianProtocolUri(this.app, params, this.annotationIndex);
+      void handleJianProtocolUri(this.app, params, this.annotationIndex, (sourcePath, sid) => {
+        if (Platform.isMobile) {
+          new AnnotationSheetModal(viewDeps, sourcePath, sid).open();
+        } else {
+          void this.activateAnnotationsSideView(sourcePath, sid);
+        }
+      });
     });
 
     this.addSettingTab(new MarginSettingTab(this.app, this));

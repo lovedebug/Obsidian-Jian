@@ -29,6 +29,13 @@ export interface EidLookupEntry {
   annotationFilePath: string;
 }
 
+export interface NoteLookupEntry {
+  sourcePath: string;
+  sid: string;
+  noteId: string;
+  annotationFilePath: string;
+}
+
 /**
  * Pure in-memory rebuildable annotation index (ADR-0006, Phase 1).
  * Stores zero authoritative state of its own; deleting and rebuilding from `*.jian.md`
@@ -40,6 +47,7 @@ export class AnnotationIndex {
   private filesBySourcePath = new Map<string, IndexedAnnotationFile[]>();
   private aggregatedBySourcePath = new Map<string, AnnotationDocument>();
   private byEid = new Map<string, EidLookupEntry[]>();
+  private byNoteId = new Map<string, NoteLookupEntry>();
   private duplicateEids: DuplicateEidConflict[] = [];
 
   clear(): void {
@@ -48,6 +56,7 @@ export class AnnotationIndex {
     this.filesBySourcePath.clear();
     this.aggregatedBySourcePath.clear();
     this.byEid.clear();
+    this.byNoteId.clear();
     this.duplicateEids = [];
   }
 
@@ -105,6 +114,11 @@ export class AnnotationIndex {
   /** Looks up all indexed excerpt occurrences for an `eid`. */
   getByEid(eid: string): EidLookupEntry[] {
     return this.byEid.get(eid) ?? [];
+  }
+
+  /** Looks up `(sourcePath, sid)` for a note timestamp URI by `noteId`. */
+  getByNoteId(noteId: string): NoteLookupEntry | null {
+    return this.byNoteId.get(noteId) ?? null;
   }
 
   /** Returns all underlying `*.jian.md` files mapped to `sourcePath` (>1 indicates offline dual-file split). */
@@ -165,6 +179,7 @@ export class AnnotationIndex {
     this.filesBySourcePath.clear();
     this.aggregatedBySourcePath.clear();
     this.byEid.clear();
+    this.byNoteId.clear();
 
     const sortedEntries = Array.from(this.filesByPath.entries()).sort(([a], [b]) =>
       a.localeCompare(b),
@@ -186,6 +201,16 @@ export class AnnotationIndex {
             annotationFilePath: filePath,
           });
           this.byEid.set(ex.eid, eidList);
+        }
+        for (const note of group.notes) {
+          if (!this.byNoteId.has(note.id)) {
+            this.byNoteId.set(note.id, {
+              sourcePath: document.source_path,
+              sid: group.sid,
+              noteId: note.id,
+              annotationFilePath: filePath,
+            });
+          }
         }
       }
     }

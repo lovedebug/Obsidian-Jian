@@ -24,15 +24,27 @@ function waitTick(ms: number): Promise<void> {
 }
 
 /**
- * Handles `obsidian://jian?vault=...&sid=...&eid=...&file=...&section=...&quote=...` URIs
+ * Handles `obsidian://jian?vault=...&sid=...&eid=...&note=...&file=...&section=...&quote=...` URIs
  * registered via `Plugin.registerObsidianProtocolHandler('jian', ...)`.
  */
 export async function handleJianProtocolUri(
   app: App,
   params: ObsidianProtocolData,
   annotationIndex?: AnnotationIndex,
+  onOpenAnnotations?: (sourcePath: string, sid?: string) => void | Promise<void>,
 ): Promise<void> {
-  const rawFile = params.file?.trim();
+  const noteId = params.note?.trim();
+  let rawFile = params.file?.trim();
+  let sid = params.sid?.trim();
+
+  if (noteId && annotationIndex && (!rawFile || !sid)) {
+    const entry = annotationIndex.getByNoteId(noteId);
+    if (entry) {
+      rawFile = rawFile || entry.sourcePath;
+      sid = sid || entry.sid;
+    }
+  }
+
   if (!rawFile) return;
 
   const normalized = normalizePath(rawFile);
@@ -51,9 +63,9 @@ export async function handleJianProtocolUri(
   const view = leaf.view;
   if (!(view instanceof MarkdownView)) return;
 
-  const sid = params.sid?.trim();
   const selector = parseTextQuote(params.quote);
   const section = params.section?.trim();
+  const shouldOpenPanel = Boolean(noteId && onOpenAnnotations);
 
   // Give Obsidian's renderer / CodeMirror a brief frame to mount content.
   await waitTick(120);
@@ -74,6 +86,9 @@ export async function handleJianProtocolUri(
           view.editor.setSelection(from, to);
           view.editor.scrollIntoView({ from, to }, true);
           view.editor.focus();
+          if (shouldOpenPanel) {
+            await onOpenAnnotations?.(target.path, sid);
+          }
           return;
         }
         const previewRoot = view.containerEl.querySelector<HTMLElement>('.markdown-preview-view');
@@ -87,11 +102,17 @@ export async function handleJianProtocolUri(
           suffix: group.suffix || undefined,
         };
         if (previewRoot && highlightTextQuoteInDom(previewRoot, previewRoot, effectiveSelector)) {
+          if (shouldOpenPanel) {
+            await onOpenAnnotations?.(target.path, sid);
+          }
           return;
         }
       } else {
         // Refused mis-attachment on deleted/ambiguous passage (AC-04)
         new Notice(t('notice.excerptNotLocated'));
+        if (shouldOpenPanel) {
+          await onOpenAnnotations?.(target.path, sid);
+        }
         return;
       }
     }
@@ -101,11 +122,17 @@ export async function handleJianProtocolUri(
     if (view.getMode() === 'preview') {
       const previewRoot = view.containerEl.querySelector<HTMLElement>('.markdown-preview-view');
       if (previewRoot && highlightTextQuoteInDom(previewRoot, previewRoot, selector)) {
+        if (shouldOpenPanel) {
+          await onOpenAnnotations?.(target.path, sid);
+        }
         return;
       }
       // Retry once after deferred preview rendering settles.
       await waitTick(220);
       if (previewRoot && highlightTextQuoteInDom(previewRoot, previewRoot, selector)) {
+        if (shouldOpenPanel) {
+          await onOpenAnnotations?.(target.path, sid);
+        }
         return;
       }
     } else {
@@ -117,6 +144,9 @@ export async function handleJianProtocolUri(
         editor.setSelection(from, to);
         editor.scrollIntoView({ from, to }, true);
         editor.focus();
+        if (shouldOpenPanel) {
+          await onOpenAnnotations?.(target.path, sid);
+        }
         return;
       }
     }
@@ -125,6 +155,14 @@ export async function handleJianProtocolUri(
   // Fallback: jump to nearest heading if exact quote text was heavily edited.
   if (section) {
     await app.workspace.openLinkText(`${target.path}#${section}`, '', false);
+    if (shouldOpenPanel) {
+      await onOpenAnnotations?.(target.path, sid);
+    }
+    return;
+  }
+
+  if (shouldOpenPanel) {
+    await onOpenAnnotations?.(target.path, sid);
     return;
   }
 

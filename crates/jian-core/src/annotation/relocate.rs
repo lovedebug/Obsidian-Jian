@@ -240,6 +240,8 @@ fn context_side_matches(overlap: usize, total: usize) -> bool {
 }
 
 /// Computes suffix-of-prefix and prefix-of-suffix boundary overlap lengths around `[start, end)`.
+/// Skips normalized whitespace right at the `[start, end)` boundary so full-paragraph or
+/// blockquote highlights match trimmed `prefix_chars`/`suffix_chars` accurately.
 fn boundary_overlap(
     proj_chars: &[char],
     start: usize,
@@ -251,6 +253,9 @@ fn boundary_overlap(
     if !prefix_chars.is_empty() && start > 0 {
         let mut p_i = prefix_chars.len();
         let mut c_i = start;
+        while c_i > 0 && proj_chars[c_i - 1].is_whitespace() {
+            c_i -= 1;
+        }
         while p_i > 0 && c_i > 0 && prefix_chars[p_i - 1] == proj_chars[c_i - 1] {
             p_ov += 1;
             p_i -= 1;
@@ -260,9 +265,13 @@ fn boundary_overlap(
 
     let mut s_ov = 0usize;
     if !suffix_chars.is_empty() && end < proj_chars.len() {
-        let max_s = suffix_chars.len().min(proj_chars.len() - end);
+        let mut c_end = end;
+        while c_end < proj_chars.len() && proj_chars[c_end].is_whitespace() {
+            c_end += 1;
+        }
+        let max_s = suffix_chars.len().min(proj_chars.len() - c_end);
         for k in 0..max_s {
-            if suffix_chars[k] == proj_chars[end + k] {
+            if suffix_chars[k] == proj_chars[c_end + k] {
                 s_ov += 1;
             } else {
                 break;
@@ -391,5 +400,21 @@ mod tests {
             relocate_selection_group(md, &g),
             RelocationResult::Ambiguous { candidate_count: 2 }
         );
+    }
+
+    #[test]
+    fn relocates_full_blockquote_paragraph_across_boundary_spaces() {
+        let md = "## 1. 95% 的工作在 Projects 里完成，5% 用 Tag\n\n> ==过去，我会开一堆终端标签页，在同一个代码仓库的多个本地检出目录之间来回切换。==\n\nProjects（项目）正好解决了这个问题。";
+        let g = group(
+            "过去，我会开一堆终端标签页，在同一个代码仓库的多个本地检出目录之间来回切换。",
+            "1. 95% 的工作在 Projects 里完成，5% 用 Tag ",
+            " Projects（项目）正好解决了这个问题。",
+        );
+        match relocate_selection_group(md, &g) {
+            RelocationResult::ExactMatch { range } => {
+                assert!(range.end_utf16 > range.start_utf16);
+            }
+            other => panic!("expected ExactMatch for full blockquote paragraph, got {other:?}"),
+        }
     }
 }

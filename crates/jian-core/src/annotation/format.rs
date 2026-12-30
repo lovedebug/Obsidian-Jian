@@ -96,10 +96,12 @@ fn build_anchor_uri(source_path: &str, group: &SelectionGroup) -> Result<String,
     Ok(uri)
 }
 
-fn build_note_meta_uri(note: &AnnotationNote) -> String {
+fn build_note_meta_uri(source_path: &str, sid: &str, note: &AnnotationNote) -> String {
     format!(
-        "obsidian://jian?note={}&c={}&u={}",
+        "obsidian://jian?note={}&file={}&sid={}&c={}&u={}",
         percent_encode(&note.id),
+        percent_encode(source_path),
+        percent_encode(sid),
         percent_encode(&note.created),
         percent_encode(&note.updated)
     )
@@ -206,7 +208,7 @@ pub fn serialize_annotation_document(
             let num_prefix = format!("{}. ", idx + 1);
             let indent = " ".repeat(num_prefix.len());
             let time_label = format_note_heading_time(&note.created);
-            let note_uri = build_note_meta_uri(note);
+            let note_uri = build_note_meta_uri(&norm_source_path, &group.sid, note);
             let meta_link = format!("[{time_label}](<{note_uri}>)");
 
             let body_trimmed = note.body.trim_end_matches(&['\r', '\n'][..]);
