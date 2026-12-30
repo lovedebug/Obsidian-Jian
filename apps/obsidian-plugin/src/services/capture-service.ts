@@ -356,7 +356,7 @@ export async function executeCapture(
           selection_end_utf16: selectionCtx.endUtf16,
           existing_groups: existingDoc.groups,
         });
-        if (res.action === 'reuse_existing_group') {
+        if (res.action === 'reuse_existing_group' || res.action === 'expand_existing_group') {
           const annAbstract = app.vault.getAbstractFileByPath(existingFiles[0].filePath);
           if (annAbstract instanceof TFile) {
             const eid = generateEid();

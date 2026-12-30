@@ -144,49 +144,89 @@ export function refreshEditorAnnotationBadges(
     }
   }
 
-  // 2. Excerpt note (Daily Note / target note): render Style A badges beside `obsidian://jian?` links
-  const seenLinkElements = new Set<HTMLElement>();
-  const linkAnchors = Array.from(
-    contentRoot.querySelectorAll<HTMLAnchorElement>('a[href^="obsidian://jian?"]'),
-  );
-  for (const anchor of linkAnchors) {
-    const href = anchor.getAttribute('href');
-    if (!href) continue;
-    const resolved = resolveExcerptBadgeTarget(href, index);
-    if (!resolved) continue;
-    seenLinkElements.add(anchor);
-    appendOverlayBadge(
-      overlay,
-      scroller,
-      scrollerRect,
-      anchor,
-      resolved.count,
-      resolved.sourcePath,
-      resolved.sid,
-      onClick,
-    );
+  // 2. Excerpt note (Daily Note / target note): render Style A badges beside `obsidian://jian?` links.
+  // In Obsidian Live Preview, CM6 often renders Markdown links as `<span class="cm-link">` without
+  // an `href` attribute, so we scan the editor Markdown + `cm.coordsAtPos` first and fall back to DOM.
+  const editorWithCm = view.editor as unknown as
+    | {
+        cm?: {
+          coordsAtPos?: (pos: number) => { left: number; right: number; top: number; bottom: number } | null;
+        };
+      }
+    | undefined;
+  const coordsAtPos = editorWithCm?.cm?.coordsAtPos?.bind(editorWithCm.cm);
+  let placedViaEditorCoords = false;
+
+  if (coordsAtPos) {
+    const md = view.editor.getValue();
+    const linkRe = /\[[^\]]*\]\((<?obsidian:\/\/jian\?[^>\s)]+>?)\)/g;
+    let match: RegExpExecArray | null;
+    while ((match = linkRe.exec(md)) !== null) {
+      const rawUri = match[1].replace(/^<|>$/g, '');
+      const resolved = resolveExcerptBadgeTarget(rawUri, index);
+      if (!resolved) continue;
+      const endPos = match.index + match[0].length;
+      const coords = coordsAtPos(endPos) ?? coordsAtPos(Math.max(match.index, endPos - 1));
+      if (!coords) continue;
+      placedViaEditorCoords = true;
+      const x = Math.round(coords.right - scrollerRect.left + scroller.scrollLeft + 4);
+      const y = Math.round(coords.top - scrollerRect.top + scroller.scrollTop - 6);
+      const badge = createDomBadge(
+        resolved.count,
+        resolved.sourcePath,
+        resolved.sid,
+        onClick,
+      );
+      badge.classList.add('jian-ann-badge-overlay');
+      badge.style.setProperty('--jian-badge-x', `${x}px`);
+      badge.style.setProperty('--jian-badge-y', `${y}px`);
+      overlay.appendChild(badge);
+    }
   }
 
-  // Fallback for Source Mode / active line where CM6 exposes raw `.cm-url` text instead of `<a>`
-  const urlSpans = Array.from(contentRoot.querySelectorAll<HTMLElement>('.cm-url'));
-  for (const span of urlSpans) {
-    if (seenLinkElements.has(span)) continue;
-    const raw = span.textContent ?? '';
-    const idx = raw.indexOf('obsidian://jian?');
-    if (idx === -1) continue;
-    const uri = raw.slice(idx).replace(/[>)\]\s]+$/, '');
-    const resolved = resolveExcerptBadgeTarget(uri, index);
-    if (!resolved) continue;
-    appendOverlayBadge(
-      overlay,
-      scroller,
-      scrollerRect,
-      span,
-      resolved.count,
-      resolved.sourcePath,
-      resolved.sid,
-      onClick,
+  if (!placedViaEditorCoords) {
+    const seenLinkElements = new Set<HTMLElement>();
+    const linkAnchors = Array.from(
+      contentRoot.querySelectorAll<HTMLAnchorElement>('a[href^="obsidian://jian?"]'),
     );
+    for (const anchor of linkAnchors) {
+      const href = anchor.getAttribute('href');
+      if (!href) continue;
+      const resolved = resolveExcerptBadgeTarget(href, index);
+      if (!resolved) continue;
+      seenLinkElements.add(anchor);
+      appendOverlayBadge(
+        overlay,
+        scroller,
+        scrollerRect,
+        anchor,
+        resolved.count,
+        resolved.sourcePath,
+        resolved.sid,
+        onClick,
+      );
+    }
+
+    const urlSpans = Array.from(contentRoot.querySelectorAll<HTMLElement>('.cm-url'));
+    for (const span of urlSpans) {
+      if (seenLinkElements.has(span)) continue;
+      const raw = span.textContent ?? '';
+      const idx = raw.indexOf('obsidian://jian?');
+      if (idx === -1) continue;
+      const uri = raw.slice(idx).replace(/[>)\]\s]+$/, '');
+      const resolved = resolveExcerptBadgeTarget(uri, index);
+      if (!resolved) continue;
+      appendOverlayBadge(
+        overlay,
+        scroller,
+        scrollerRect,
+        span,
+        resolved.count,
+        resolved.sourcePath,
+        resolved.sid,
+        onClick,
+      );
+    }
   }
 }
 
