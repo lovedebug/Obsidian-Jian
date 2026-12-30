@@ -37,11 +37,20 @@ export interface MarginSettings {
 
 export const DEFAULT_EXCERPT_TEMPLATE = '- {{content}}\n\n  Source: {{source_link}}';
 
+export const EXCERPT_TEMPLATE_PRESETS = {
+  minimal: '- {{content}} {{excerpt_link}}',
+  quote: '> {{content}}\n> — {{excerpt_link}}',
+  callout: '> [!quote] {{excerpt_link}}\n> {{content}}',
+  classic: DEFAULT_EXCERPT_TEMPLATE,
+} as const;
+
+export type ExcerptTemplatePresetId = keyof typeof EXCERPT_TEMPLATE_PRESETS;
+
 export const DEFAULT_SETTINGS: MarginSettings = {
   showSelectionPopup: true,
   defaultTargetNote: '',
   sectionHeading: 'Reading Highlights',
-  excerptTemplate: DEFAULT_EXCERPT_TEMPLATE,
+  excerptTemplate: EXCERPT_TEMPLATE_PRESETS.minimal,
   autoCreateDailyNote: true,
   dailyNoteFolder: '',
   dailyNoteFormat: '',

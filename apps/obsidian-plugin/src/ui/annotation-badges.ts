@@ -169,8 +169,8 @@ export function refreshEditorAnnotationBadges(
       const coords = coordsAtPos(endPos) ?? coordsAtPos(Math.max(match.index, endPos - 1));
       if (!coords) continue;
       placedViaEditorCoords = true;
-      const x = Math.round(coords.right - scrollerRect.left + scroller.scrollLeft + 4);
-      const y = Math.round(coords.top - scrollerRect.top + scroller.scrollTop - 6);
+      const x = Math.round(coords.right - scrollerRect.left + scroller.scrollLeft + 5);
+      const y = Math.round(coords.top - scrollerRect.top + scroller.scrollTop + 1);
       const badge = createDomBadge(
         resolved.count,
         resolved.sourcePath,
@@ -241,8 +241,8 @@ function appendOverlayBadge(
   onClick: BadgeClickHandler,
 ): void {
   const rect = anchorEl.getBoundingClientRect();
-  const x = Math.round(rect.right - scrollerRect.left + scroller.scrollLeft + 2);
-  const y = Math.round(rect.top - scrollerRect.top + scroller.scrollTop - 6);
+  const x = Math.round(rect.right - scrollerRect.left + scroller.scrollLeft + 5);
+  const y = Math.round(rect.top - scrollerRect.top + scroller.scrollTop + 1);
 
   const badge = createDomBadge(count, sourcePath, sid, onClick);
   badge.classList.add('jian-ann-badge-overlay');

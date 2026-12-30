@@ -1,5 +1,7 @@
 import {
   App,
+  Component,
+  MarkdownRenderer,
   Notice,
   Plugin,
   PluginSettingTab,
@@ -11,7 +13,13 @@ import { currentClock } from '../services/daily-note-service';
 import { t } from '../services/i18n';
 import { renderTemplatePreviewWasm } from '../services/wasm-bridge';
 import { JIAN_ICON_ID } from '../ui/icons';
-import { AnchorMode, DEFAULT_EXCERPT_TEMPLATE, DEFAULT_SETTINGS, MarginSettings } from './types';
+import {
+  AnchorMode,
+  DEFAULT_SETTINGS,
+  EXCERPT_TEMPLATE_PRESETS,
+  ExcerptTemplatePresetId,
+  MarginSettings,
+} from './types';
 
 export interface MarginSettingsPlugin extends Plugin {
   settings: MarginSettings;
@@ -48,8 +56,23 @@ export function openHotkeysForJian(app: App): void {
 
 type SettingKey = keyof MarginSettings;
 
+const TEMPLATE_VARIABLES = [
+  '{{content}}',
+  '{{excerpt_link}}',
+  '{{source_link}}',
+  '{{title}}',
+  '{{section}}',
+  '{{date}}',
+  '{{time}}',
+] as const;
+
 export class MarginSettingTab extends PluginSettingTab {
+  private previewRenderedEl: HTMLElement | null = null;
   private previewCodeEl: HTMLElement | null = null;
+  private previewComponent: Component | null = null;
+  private previewMode: 'preview' | 'source' = 'preview';
+  private customEditorOpen = false;
+  private previewSeq = 0;
 
   constructor(
     app: App,
@@ -190,22 +213,123 @@ export class MarginSettingTab extends PluginSettingTab {
           {
             name: t('settings.template.name'),
             desc: t('settings.template.desc'),
-            control: {
-              type: 'textarea',
-              key: 'excerptTemplate',
-              defaultValue: DEFAULT_EXCERPT_TEMPLATE,
-              placeholder: DEFAULT_EXCERPT_TEMPLATE,
-              rows: 4,
-            },
-          },
-          {
-            name: t('settings.template.preview'),
-            searchable: false,
             render: (setting) => {
               const el = setting.settingEl;
               el.empty();
               el.addClass('margin-template-preview-row');
-              const previewWrap = el.createDiv({ cls: 'margin-template-preview-wrap' });
+
+              const wrap = el.createDiv({ cls: 'jian-tpl-designer' });
+
+              // Title & description
+              const info = wrap.createDiv({ cls: 'jian-tpl-info' });
+              info.createDiv({ cls: 'setting-item-name', text: t('settings.template.name') });
+              info.createDiv({ cls: 'setting-item-description', text: t('settings.template.desc') });
+
+              const detectPreset = (tpl: string): ExcerptTemplatePresetId | 'custom' => {
+                for (const [id, val] of Object.entries(EXCERPT_TEMPLATE_PRESETS) as [
+                  ExcerptTemplatePresetId,
+                  string,
+                ][]) {
+                  if (val === tpl) return id;
+                }
+                return 'custom';
+              };
+
+              // Preset pill buttons + Custom toggle
+              const presetBar = wrap.createDiv({ cls: 'jian-tpl-preset-bar' });
+              const presetEntries: { id: ExcerptTemplatePresetId | 'custom'; label: string }[] = [
+                { id: 'minimal', label: t('settings.template.preset.minimal') },
+                { id: 'quote', label: t('settings.template.preset.quote') },
+                { id: 'callout', label: t('settings.template.preset.callout') },
+                { id: 'classic', label: t('settings.template.preset.classic') },
+                { id: 'custom', label: t('settings.template.preset.custom') },
+              ];
+
+              const presetButtons = new Map<
+                ExcerptTemplatePresetId | 'custom',
+                HTMLButtonElement
+              >();
+
+              // Collapsible Custom editor box
+              const customBox = wrap.createDiv({ cls: 'jian-tpl-custom-box' });
+              const textarea = customBox.createEl('textarea', {
+                cls: 'jian-tpl-textarea',
+                attr: { rows: '3', placeholder: EXCERPT_TEMPLATE_PRESETS.minimal },
+              });
+              textarea.value = this.plugin.settings.excerptTemplate;
+
+              const varsRow = customBox.createDiv({ cls: 'jian-tpl-vars-row' });
+              varsRow.createSpan({
+                cls: 'jian-tpl-vars-label',
+                text: t('settings.template.varsHint'),
+              });
+              for (const token of TEMPLATE_VARIABLES) {
+                const chip = varsRow.createEl('button', {
+                  cls: 'clickable-icon jian-tpl-var-chip',
+                  text: token,
+                  attr: { type: 'button' },
+                });
+                chip.addEventListener('click', () => {
+                  const start = textarea.selectionStart ?? textarea.value.length;
+                  const end = textarea.selectionEnd ?? start;
+                  const next =
+                    textarea.value.slice(0, start) + token + textarea.value.slice(end);
+                  textarea.value = next;
+                  textarea.focus();
+                  textarea.setSelectionRange(start + token.length, start + token.length);
+                  this.plugin.settings.excerptTemplate = next;
+                  syncPresetUi();
+                  void this.plugin.saveSettings();
+                  void this.refreshPreview();
+                });
+              }
+
+              const syncPresetUi = (): void => {
+                const current = detectPreset(this.plugin.settings.excerptTemplate);
+                const showCustom = this.customEditorOpen || current === 'custom';
+                customBox.toggleClass('is-hidden', !showCustom);
+                for (const [id, btn] of presetButtons.entries()) {
+                  const isActive =
+                    id === 'custom' ? showCustom : !showCustom && id === current;
+                  btn.toggleClass('is-active', isActive);
+                }
+              };
+
+              for (const entry of presetEntries) {
+                const btn = presetBar.createEl('button', {
+                  cls: 'clickable-icon jian-tpl-preset-btn',
+                  text: entry.label,
+                  attr: { type: 'button' },
+                });
+                presetButtons.set(entry.id, btn);
+                btn.addEventListener('click', () => {
+                  if (entry.id === 'custom') {
+                    this.customEditorOpen = !this.customEditorOpen;
+                    textarea.value = this.plugin.settings.excerptTemplate;
+                    syncPresetUi();
+                    if (this.customEditorOpen) textarea.focus();
+                  } else {
+                    const nextTpl = EXCERPT_TEMPLATE_PRESETS[entry.id];
+                    this.customEditorOpen = false;
+                    this.plugin.settings.excerptTemplate = nextTpl;
+                    textarea.value = nextTpl;
+                    syncPresetUi();
+                    void this.plugin.saveSettings();
+                    void this.refreshPreview();
+                  }
+                });
+              }
+
+              textarea.addEventListener('input', () => {
+                this.plugin.settings.excerptTemplate = textarea.value;
+                this.customEditorOpen = true;
+                syncPresetUi();
+                void this.plugin.saveSettings();
+                void this.refreshPreview();
+              });
+
+              // Live Preview container with [Preview | Source] toggle
+              const previewWrap = wrap.createDiv({ cls: 'margin-template-preview-wrap' });
               const previewHeader = previewWrap.createDiv({
                 cls: 'margin-template-preview-header',
               });
@@ -213,19 +337,53 @@ export class MarginSettingTab extends PluginSettingTab {
                 cls: 'margin-template-preview-title',
                 text: t('settings.template.preview'),
               });
-              const resetBtn = previewHeader.createEl('button', {
-                cls: 'margin-template-reset-btn',
-                text: t('settings.template.reset'),
+
+              const modeToggle = previewHeader.createDiv({ cls: 'jian-tpl-mode-toggle' });
+              const btnPreview = modeToggle.createEl('button', {
+                cls: 'clickable-icon jian-tpl-mode-btn',
+                text: t('settings.template.modePreview'),
                 attr: { type: 'button' },
               });
-              resetBtn.addEventListener('click', () => {
-                void this.setControlValue('excerptTemplate', DEFAULT_EXCERPT_TEMPLATE).then(() => {
-                  this.update();
-                });
+              const btnSource = modeToggle.createEl('button', {
+                cls: 'clickable-icon jian-tpl-mode-btn',
+                text: t('settings.template.modeSource'),
+                attr: { type: 'button' },
               });
-              this.previewCodeEl = previewWrap.createEl('pre', { cls: 'margin-template-preview' });
+
+              const renderedEl = previewWrap.createDiv({ cls: 'jian-tpl-preview-rendered' });
+              const codeEl = previewWrap.createEl('pre', { cls: 'margin-template-preview' });
+              this.previewRenderedEl = renderedEl;
+              this.previewCodeEl = codeEl;
+
+              const syncModeUi = (): void => {
+                btnPreview.toggleClass('is-active', this.previewMode === 'preview');
+                btnSource.toggleClass('is-active', this.previewMode === 'source');
+                renderedEl.toggleClass('is-hidden', this.previewMode !== 'preview');
+                codeEl.toggleClass('is-hidden', this.previewMode !== 'source');
+              };
+
+              btnPreview.addEventListener('click', () => {
+                this.previewMode = 'preview';
+                syncModeUi();
+              });
+              btnSource.addEventListener('click', () => {
+                this.previewMode = 'source';
+                syncModeUi();
+              });
+
+              this.previewComponent?.unload();
+              this.previewComponent = new Component();
+              this.previewComponent.load();
+
+              syncPresetUi();
+              syncModeUi();
               void this.refreshPreview();
+
               return () => {
+                this.previewSeq += 1;
+                this.previewComponent?.unload();
+                this.previewComponent = null;
+                this.previewRenderedEl = null;
                 this.previewCodeEl = null;
               };
             },
@@ -359,9 +517,11 @@ export class MarginSettingTab extends PluginSettingTab {
   }
 
   private async refreshPreview(): Promise<void> {
-    const target = this.previewCodeEl;
-    if (!target) return;
+    const codeTarget = this.previewCodeEl;
+    const renderedTarget = this.previewRenderedEl;
+    if (!codeTarget && !renderedTarget) return;
 
+    const seq = ++this.previewSeq;
     const s = this.plugin.settings;
     const now = currentClock();
     const alias =
@@ -377,21 +537,47 @@ export class MarginSettingTab extends PluginSettingTab {
           ? `${fileLink} · ${excerptLink}`
           : excerptLink;
 
+    const baseCtx = {
+      source_link: sourceLink,
+      file_link: fileLink,
+      excerpt_link: excerptLink,
+      title: previewTitle,
+      section: t('settings.template.previewSection'),
+      block_id: s.anchorMode === 'block-id' ? '^a83f21' : '',
+      date: now.format('YYYY-MM-DD'),
+      time: now.format('HH:mm'),
+    };
+
+    let combinedMd: string;
     try {
-      const rendered = await renderTemplatePreviewWasm(s.excerptTemplate, {
-        content: t('settings.template.previewContent'),
-        source_link: sourceLink,
-        file_link: fileLink,
-        excerpt_link: excerptLink,
-        title: previewTitle,
-        section: t('settings.template.previewSection'),
-        block_id: s.anchorMode === 'block-id' ? '^a83f21' : '',
-        date: now.format('YYYY-MM-DD'),
-        time: now.format('HH:mm'),
-      });
-      target.setText(rendered);
+      const [first, second] = await Promise.all([
+        renderTemplatePreviewWasm(s.excerptTemplate, {
+          ...baseCtx,
+          content: t('settings.template.previewSingle'),
+        }),
+        renderTemplatePreviewWasm(s.excerptTemplate, {
+          ...baseCtx,
+          content: t('settings.template.previewContent'),
+        }),
+      ]);
+      combinedMd = `### ${fileLink}\n\n${first}\n\n${second}`;
     } catch {
-      target.setText(s.excerptTemplate);
+      combinedMd = s.excerptTemplate;
+    }
+
+    if (seq !== this.previewSeq) return;
+    if (codeTarget) {
+      codeTarget.setText(combinedMd);
+    }
+    if (renderedTarget && this.previewComponent) {
+      renderedTarget.empty();
+      await MarkdownRenderer.render(
+        this.app,
+        combinedMd,
+        renderedTarget,
+        '',
+        this.previewComponent,
+      );
     }
   }
 }

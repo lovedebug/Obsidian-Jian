@@ -300,6 +300,172 @@
   color: var(--text-normal);
 }
 
+.jian-tpl-designer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 0 4px 0;
+}
+
+.jian-tpl-preset-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.jian-tpl-preset-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 6px;
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-primary);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller, 12px);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 110ms ease, color 110ms ease, border-color 110ms ease;
+}
+
+.jian-tpl-preset-btn:hover {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.jian-tpl-preset-btn.is-active {
+  background-color: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.jian-tpl-custom-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-secondary);
+}
+
+.jian-tpl-textarea {
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller, 12px);
+  line-height: 1.5;
+}
+
+.jian-tpl-vars-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.jian-tpl-vars-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-right: 2px;
+}
+
+.jian-tpl-var-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 5px;
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-primary);
+  color: var(--text-accent);
+  font-family: var(--font-monospace);
+  font-size: 11px;
+  cursor: pointer;
+  transition: background-color 100ms ease, border-color 100ms ease;
+}
+
+.jian-tpl-var-chip:hover {
+  background-color: var(--background-modifier-hover);
+  border-color: var(--interactive-accent);
+}
+
+.jian-tpl-mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-primary);
+}
+
+.jian-tpl-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color 100ms ease, color 100ms ease;
+}
+
+.jian-tpl-mode-btn:hover {
+  color: var(--text-normal);
+}
+
+.jian-tpl-mode-btn.is-active {
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.jian-tpl-preview-rendered {
+  padding: 12px 14px;
+  font-size: var(--font-ui-small, 13px);
+  line-height: 1.6;
+  color: var(--text-normal);
+  background-color: var(--background-primary);
+}
+
+.jian-tpl-preview-rendered > :first-child {
+  margin-top: 0;
+}
+
+.jian-tpl-preview-rendered > :last-child {
+  margin-bottom: 0;
+}
+
+.jian-tpl-preview-rendered h3 {
+  margin: 0 0 10px 0;
+  font-size: 1.04em;
+  font-weight: var(--font-semibold, 600);
+}
+
+.jian-tpl-preview-rendered ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.jian-tpl-preview-rendered li + li {
+  margin-top: 8px;
+}
+
+.jian-tpl-preview-rendered blockquote {
+  margin: 0 0 10px 0;
+}
+
+.jian-tpl-preview-rendered .callout {
+  margin: 0 0 10px 0;
+}
+
+.jian-tpl-designer .is-hidden {
+  display: none !important;
+}
+
 /* Collapsible Advanced drawer */
 .margin-advanced-details {
   margin-top: 16px;
@@ -446,19 +612,20 @@
 .jian-ann-badge {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  margin-left: 2px;
-  padding: 2px 5px;
-  border-radius: 999px;
+  gap: 3px;
+  margin-left: 5px;
+  padding: 2px 6px;
+  border-radius: 6px;
   font-size: 11px;
-  line-height: 1;
-  vertical-align: super;
+  font-weight: 500;
+  line-height: 1.1;
+  vertical-align: middle;
   cursor: pointer;
-  color: var(--text-accent);
-  background: color-mix(in srgb, var(--interactive-accent) 16%, transparent);
-  border: 1px solid color-mix(in srgb, var(--interactive-accent) 35%, transparent);
+  color: var(--color-orange, #b45309);
+  background: color-mix(in srgb, var(--color-orange, #d97706) 15%, transparent);
+  border: none;
   user-select: none;
-  transition: transform 120ms ease, background 120ms ease;
+  transition: transform 120ms ease, background-color 120ms ease;
 }
 
 .jian-ann-badge-overlay {
@@ -470,19 +637,21 @@
 }
 
 .jian-ann-badge:hover {
-  background: color-mix(in srgb, var(--interactive-accent) 26%, transparent);
-  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--color-orange, #d97706) 24%, transparent);
+  transform: translateY(-0.5px);
 }
 
 .jian-ann-badge-icon {
   display: inline-flex;
-  width: 11px;
-  height: 11px;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
 }
 
 .jian-ann-badge-icon svg {
-  width: 11px;
-  height: 11px;
+  width: 12px;
+  height: 12px;
 }
 
 .jian-annotation-modal-title {
