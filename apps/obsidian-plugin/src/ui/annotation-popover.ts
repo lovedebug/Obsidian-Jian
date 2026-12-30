@@ -29,6 +29,7 @@ export class AnnotationThreadPopover {
   private activeOpts: AnnotationPopoverOpenOptions | null = null;
   private editingNoteId: string | null = null;
   private renderSeq = 0;
+  private draggedPos: { left: number; top: number } | null = null;
   private outsideClickHandler: ((ev: MouseEvent) => void) | null = null;
   private keydownHandler: ((ev: KeyboardEvent) => void) | null = null;
 
@@ -52,6 +53,7 @@ export class AnnotationThreadPopover {
     this.hide();
     this.activeOpts = opts;
     this.editingNoteId = null;
+    this.draggedPos = null;
 
     const el = document.createElement('div');
     el.className = 'jian-ann-thread-popover';
@@ -87,6 +89,7 @@ export class AnnotationThreadPopover {
     }
     this.activeOpts = null;
     this.editingNoteId = null;
+    this.draggedPos = null;
   }
 
   private attachGlobalListeners(): void {
@@ -143,8 +146,17 @@ export class AnnotationThreadPopover {
     const margin = 12;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const popWidth = Math.min(360, vw - margin * 2);
+    const popWidth = Math.min(el.offsetWidth || 344, vw - margin * 2);
     const popHeight = Math.min(el.offsetHeight || 280, vh - margin * 2);
+
+    if (this.draggedPos) {
+      const clampedLeft = Math.max(margin, Math.min(this.draggedPos.left, vw - popWidth - margin));
+      const clampedTop = Math.max(margin, Math.min(this.draggedPos.top, vh - popHeight - margin));
+      this.draggedPos = { left: clampedLeft, top: clampedTop };
+      el.style.setProperty('--jian-thread-x', `${Math.round(clampedLeft)}px`);
+      el.style.setProperty('--jian-thread-y', `${Math.round(clampedTop)}px`);
+      return;
+    }
 
     let left: number;
     let top: number;
@@ -172,6 +184,46 @@ export class AnnotationThreadPopover {
 
     el.style.setProperty('--jian-thread-x', `${Math.round(left)}px`);
     el.style.setProperty('--jian-thread-y', `${Math.round(top)}px`);
+  }
+
+  private bindHeaderDrag(header: HTMLElement): void {
+    header.addEventListener('pointerdown', (ev: PointerEvent) => {
+      if (ev.button !== 0) return;
+      const target = ev.target as HTMLElement | null;
+      if (target?.closest('button, input, textarea')) return;
+      const el = this.containerEl;
+      if (!el) return;
+
+      ev.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const offsetX = ev.clientX - rect.left;
+      const offsetY = ev.clientY - rect.top;
+      el.classList.add('is-dragging');
+
+      const onMove = (moveEv: PointerEvent) => {
+        const margin = 8;
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const width = el.offsetWidth || 344;
+        const height = el.offsetHeight || 280;
+        const nextLeft = Math.max(margin, Math.min(moveEv.clientX - offsetX, vw - width - margin));
+        const nextTop = Math.max(margin, Math.min(moveEv.clientY - offsetY, vh - height - margin));
+        this.draggedPos = { left: nextLeft, top: nextTop };
+        el.style.setProperty('--jian-thread-x', `${Math.round(nextLeft)}px`);
+        el.style.setProperty('--jian-thread-y', `${Math.round(nextTop)}px`);
+      };
+
+      const onUp = () => {
+        el.classList.remove('is-dragging');
+        window.removeEventListener('pointermove', onMove, true);
+        window.removeEventListener('pointerup', onUp, true);
+        window.removeEventListener('pointercancel', onUp, true);
+      };
+
+      window.addEventListener('pointermove', onMove, true);
+      window.addEventListener('pointerup', onUp, true);
+      window.addEventListener('pointercancel', onUp, true);
+    });
   }
 
   private async render(): Promise<void> {
@@ -209,8 +261,9 @@ export class AnnotationThreadPopover {
     const staging = document.createElement('div');
     staging.className = 'jian-thread-inner';
 
-    // 1. Header (compact: count + ghost "Full sidebar" + Close; no redundant quote repetition)
+    // 1. Header (draggable handle: count + ghost "Full sidebar" + Close; no redundant quote repetition)
     const header = staging.createDiv({ cls: 'jian-thread-header' });
+    this.bindHeaderDrag(header);
     const titleWrap = header.createDiv({ cls: 'jian-thread-title-wrap' });
     titleWrap.createSpan({ cls: 'jian-thread-title', text: t('annotation.popover.title') });
     titleWrap.createSpan({ cls: 'jian-thread-count', text: String(group.notes.length) });
