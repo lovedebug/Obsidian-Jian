@@ -9,7 +9,7 @@
 |[高亮和摘录](capture.md)|Implemented|既有功能的回溯规格，记录代码与历史要求的差异|
 |[原文定位](source-anchoring.md)|Implemented / Draft|分开描述现状和拟议防护|
 |[版本更新](release-notes.md)|Implemented|更新提示与设置行为|
-|[批注](annotations.md)|Approved|全量批注架构、格式、UI、生命周期与 26 条验收用例|
+|[批注](annotations.md)|Implemented|全量批注架构、零注释 URI 格式、双视图 UI、生命周期与 26 条验收用例（第 1–3 期已落地）|
 |[批注 · 第 1 期实施规格](annotations-phase1.md)|Implemented|第 1 期已落地：`*.jian.md` 往返解析、`sid`/`eid` 协议、路径校验、纯内存索引与合并|
 |[批注 · 第 2 期实施规格](annotations-phase2.md)|Implemented|第 2 期已落地：严格重定位与改写识别、选段级去重、部分重叠与剥离高亮、三级写入协调、V1 旧摘录按需绑定|
 

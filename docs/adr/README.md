@@ -9,12 +9,12 @@
 |主题|有效状态|实现与验证|
 |---|---|---|
 |[0001 Rust 核心与内嵌 WASM](0001-rust-core-inlined-wasm.md)|Accepted|[架构](../ARCHITECTURE.md)|
-|[0002 插件身份与公共协议](0002-plugin-identity.md)|Accepted（含 `sid`/`eid` 协议扩展，待实现）|[协议注册](../../apps/obsidian-plugin/src/main.ts) · [批注规格](../specs/annotations.md)|
-|[0003 原文定位与摘录快照](0003-source-anchoring.md)|Accepted（含逐条更新快照，重定位阈值实现期定稿）|[定位规格](../specs/source-anchoring.md)|
-|[0004 摘录去重的范围与依据](0004-excerpt-dedup.md)|Accepted（含 `source_path + sid` 单条摘录去重扩展，待实现）|[捕获规格 C2](../specs/capture.md) · [批注 AC-08](../specs/annotations.md)|
+|[0002 插件身份与公共协议](0002-plugin-identity.md)|Accepted（含 `sid`/`eid`/`note` 协议扩展，已实现）|[协议注册](../../apps/obsidian-plugin/src/main.ts) · [批注规格](../specs/annotations.md)|
+|[0003 原文定位与摘录快照](0003-source-anchoring.md)|Accepted（含逐条更新快照与重定位阈值，已实现）|[定位规格](../specs/source-anchoring.md) · [批注规格](../specs/annotations.md)|
+|[0004 摘录去重的范围与依据](0004-excerpt-dedup.md)|Accepted（含 `source_path + sid` 单条摘录去重扩展，已实现）|[捕获规格 C2](../specs/capture.md) · [批注 AC-08](../specs/annotations.md)|
 |[0005 多文件写入与故障恢复](0005-write-consistency.md)|Accepted（含三级顺序写入；崩溃日志见[独立 Issue](../issues/annotation-crash-recovery-log.md)）|[捕获规格 C3](../specs/capture.md) · [批注 AC-06](../specs/annotations.md)|
-|[0006 批注持久化与可重建索引](0006-annotation-storage.md)|Accepted（待分期实现）|[批注规格](../specs/annotations.md) · [第 1 期规格](../specs/annotations-phase1.md)|
-|[0007 选段、摘录与批注的身份及生命周期](0007-annotation-lifecycle.md)|Accepted（待分期实现）|[批注规格](../specs/annotations.md) · [第 1 期规格](../specs/annotations-phase1.md)|
+|[0006 批注持久化与可重建索引](0006-annotation-storage.md)|Accepted（已实现；2026-12-30 修订为零注释 URI 格式与组合一 ID）|[批注规格](../specs/annotations.md) · [第 1 期规格](../specs/annotations-phase1.md)|
+|[0007 选段、摘录与批注的身份及生命周期](0007-annotation-lifecycle.md)|Accepted（已实现）|[批注规格](../specs/annotations.md) · [第 2 期规格](../specs/annotations-phase2.md)|
 
 ## 修订规则
 
@@ -32,4 +32,4 @@
 
 2026-12-29 · [对照源码与批注讨论复核](../research/annotation-adr-review.md)。部分需求已确认不代表整份提案获批或已交付。
 
-2026-12-30 · 维护者确认批注三项收口决策：`1C`（批注文件反向表 + `obsidian://jian` 标准参数 `sid`/`eid`）、`2A`（单层扁平 `<源笔记名>--<6位短标识>.jian.md` + 禁套娃与协议头识别硬规则）、废止隐藏目录并默认使用按需创建的可见目录 `Annotations/`。
+2026-12-30 · 维护者确认批注三项收口决策：`1C`（批注文件反向表 + `obsidian://jian` 标准参数 `sid`/`eid`）、`2A`（单层扁平 `<源笔记名>--<短标识>.jian.md` + 禁套娃与协议头识别硬规则）、废止隐藏目录并默认使用按需创建的可见目录 `Annotations/`。随后在实测打磨中修订 [0006](0006-annotation-storage.md)：`*.jian.md` 升级为零 HTML 注释的 `obsidian://jian` URI 元数据 + 有序列表格式（只读兼容旧注释文件），ID 统一采用组合一（4 位 base36 `source_tag` + `<s|e|n>-YYMMDD-<5位base36>`）。

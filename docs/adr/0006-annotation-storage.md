@@ -1,8 +1,8 @@
 # 0006 批注持久化与可重建索引
 
-- Status: Accepted（2026-12-30 · lovedebug 批准，待分期实现）
-- 适用范围：库内持久化与双向关联载体（1C）、可见目录 `Annotations/`（禁止点目录）、单层扁平命名（2A）、防套娃与协议头识别硬规则、纯内存索引起步、可读 Markdown + 隐藏 JSON 注释格式、离线双 `.jian.md` 聚合与一键合并、目录自动迁移均已批准。
-- [批注规格 AC-05、AC-18 至 AC-26](../specs/annotations.md) · [第 1 期规格](../specs/annotations-phase1.md)
+- Status: Accepted（2026-12-30 · lovedebug 批准，第 1–3 期已实现）
+- 适用范围：库内持久化与双向关联载体（1C）、可见目录 `Annotations/`（禁止点目录）、单层扁平命名（2A，组合一 4 位 base36 `source_tag`）、防套娃与协议头识别硬规则、纯内存索引起步、零 HTML 注释 `obsidian://jian` URI 元数据格式（只读兼容旧注释格式）、离线双 `.jian.md` 聚合与一键合并、目录自动迁移均已批准并落地。
+- [批注规格 AC-05、AC-18 至 AC-26](../specs/annotations.md) · [第 1 期规格](../specs/annotations-phase1.md) · [第 2 期规格](../specs/annotations-phase2.md)
 
 [调研](../research/annotations.md) · [实验与限制](../research/annotations-experiments.md)
 
@@ -78,3 +78,4 @@ Agent recommendation: 采用每篇有批注的来源一份 Markdown。批注正�
 - 2026-12-29 · 确认批注目录由同一仓库的多台设备共享。
 - 2026-12-30 · 维护者评审确认三项收口决定：① 关联载体采用方案 1C（批注文件反向表 + `obsidian://jian` 标准参数 `sid`/`eid`），确认库内持久数据与可重建索引；② 命名采用方案 2A（单层扁平 `<源笔记名>--<6位短标识>.jian.md`）并加入防套娃与协议头识别两条硬规则；③ 废止隐藏目录 `.annotations/`，改为禁止使用 `.` 开头的隐藏目录、默认按需创建可见目录 `Annotations/`，统一使用标准 `Vault` API。
 - 2026-12-30 · 维护者确认：① 首版采用纯内存索引，500/5000 条实测若慢再在 V2 Roadmap 中增加持久化缓存；② `*.jian.md` 内部采用隐藏 JSON 注释元数据 + `###` 独立分块以支持多段落/列表/代码块及创建/更新时间并保持停用后可读；③ 离线双 `.jian.md` 文件采用读时聚合展示 + 一键合并（冗余文件进回收站）。
+- 2026-12-30 · 实测打磨后修订两项格式细节（保留历史方案记录）：① `source_tag` 由 6 位调整为组合一（4 位小写 base36，如 `k7m2`），`sid`/`eid`/`note.id` 统一为 `<s|e|n>-YYMMDD-<5位base36>`；② 为消除 Obsidian 编辑视图下裸露的 `<!-- jian:... -->` HTML 注释噪点，`*.jian.md` 升级为零 HTML 注释的 `obsidian://jian` URI 元数据 + 有序列表格式（`## <sid>`、引用块末尾 `[↗ 定位原文](<obsidian://jian?...>)`、条目末尾 `[YYYY-MM-DD HH:MM](<obsidian://jian?note=...&file=...&sid=...&c=...&u=...>)`，支持多段落/列表/代码块缩进续行，并保持对早期注释文件的只读向后兼容）；手改破坏链接时通过 `Vault.on('modify')` 温和提示并保留用户内容不覆盖。
