@@ -306,6 +306,22 @@ a[href^="obsidian://jian?"].external-link {
   padding-right: 0;
 }
 
+/* Push Jian jump link + annotation badge to the top-right of Callout card headers (pure Markdown preserved) */
+.callout-title-inner:has(> a[href^="obsidian://jian?"]) {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  gap: 6px;
+}
+
+.callout-title-inner:has(> a[href^="obsidian://jian?"]) > a[href^="obsidian://jian?"] {
+  margin-left: auto;
+}
+
+.callout-title-inner:has(> a[href^="obsidian://jian?"]) > .jian-ann-badge {
+  margin-left: 0;
+}
+
 .jian-tpl-designer {
   display: flex;
   flex-direction: column;

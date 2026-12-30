@@ -108,9 +108,11 @@ pub fn render_excerpt_template(template: &str, ctx: &TemplateContext) -> String 
     }
 
     let mut rendered = rendered_lines.join("\n");
+    let section_link = build_section_link(&ctx.section, &ctx.excerpt_link);
     rendered = replace_token_case_insensitive(&rendered, "source_link", &ctx.source_link);
     rendered = replace_token_case_insensitive(&rendered, "source", &ctx.source_link);
     rendered = replace_token_case_insensitive(&rendered, "file_link", &ctx.file_link);
+    rendered = replace_token_case_insensitive(&rendered, "section_link", &section_link);
     rendered = replace_token_case_insensitive(&rendered, "excerpt_link", &ctx.excerpt_link);
     rendered = replace_token_case_insensitive(&rendered, "title", &ctx.title);
     rendered = replace_token_case_insensitive(&rendered, "section", &ctx.section);
@@ -118,11 +120,45 @@ pub fn render_excerpt_template(template: &str, ctx: &TemplateContext) -> String 
     rendered = replace_token_case_insensitive(&rendered, "date", &ctx.date);
     rendered = replace_token_case_insensitive(&rendered, "time", &ctx.time);
 
+    // Tidy double spaces left behind when `{{section}}` is empty in a callout header (e.g. `> [!quote]  [↗](...)`).
+    if ctx.section.trim().is_empty() && rendered.contains("]  ") {
+        rendered = rendered
+            .lines()
+            .map(|l| {
+                if l.trim_start().starts_with("> [!") {
+                    l.replacen("]  ", "] ", 1)
+                } else {
+                    l.to_string()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+    }
+
     if has_content_token {
         rendered
     } else {
         format!("{rendered}\n\n{}", ctx.content)
     }
+}
+
+/// Builds a jump link whose label includes the nearest section heading when available
+/// (e.g. `[Core Loops ↗](<...>)`), falling back cleanly to `excerpt_link` when `section` is empty.
+fn build_section_link(section: &str, excerpt_link: &str) -> String {
+    let sec = section.trim();
+    if sec.is_empty() {
+        return excerpt_link.to_string();
+    }
+    if let Some(rest) = excerpt_link.strip_prefix("[[") {
+        if let Some((target, alias)) = rest.split_once('|') {
+            return format!("[[{target}|{sec} {alias}");
+        }
+        return format!("{sec} {excerpt_link}");
+    }
+    if let Some(rest) = excerpt_link.strip_prefix('[') {
+        return format!("[{sec} {rest}");
+    }
+    format!("{sec} {excerpt_link}")
 }
 
 fn contains_token_case_insensitive(text: &str, name: &str) -> bool {
@@ -209,6 +245,30 @@ mod tests {
         assert_eq!(
             rendered,
             "> First paragraph.\n>\n> Second paragraph.\n>\n> — AI (Overview) · [Locate](<obsidian://jian?file=AI>) (2026-12-24 08:30)"
+        );
+    }
+
+    #[test]
+    fn renders_section_link_and_callout_header_fallback() {
+        let mut ctx = sample_ctx();
+        ctx.excerpt_link = "[↗](<obsidian://jian?file=AI>)".into();
+        assert_eq!(
+            render_excerpt_template("> {{content}}\n> — {{section_link}}", &ctx),
+            "> First paragraph.\n>\n> Second paragraph.\n> — [Overview ↗](<obsidian://jian?file=AI>)"
+        );
+        assert_eq!(
+            render_excerpt_template("> [!quote] {{section}} {{excerpt_link}}\n> {{content}}", &ctx),
+            "> [!quote] Overview [↗](<obsidian://jian?file=AI>)\n> First paragraph.\n>\n> Second paragraph."
+        );
+
+        ctx.section.clear();
+        assert_eq!(
+            render_excerpt_template("> {{content}}\n> — {{section_link}}", &ctx),
+            "> First paragraph.\n>\n> Second paragraph.\n> — [↗](<obsidian://jian?file=AI>)"
+        );
+        assert_eq!(
+            render_excerpt_template("> [!quote] {{section}} {{excerpt_link}}\n> {{content}}", &ctx),
+            "> [!quote] [↗](<obsidian://jian?file=AI>)\n> First paragraph.\n>\n> Second paragraph."
         );
     }
 }

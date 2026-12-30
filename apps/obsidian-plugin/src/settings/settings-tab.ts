@@ -62,6 +62,7 @@ type SettingKey = keyof MarginSettings;
 const TEMPLATE_VARIABLES = [
   '{{content}}',
   '{{excerpt_link}}',
+  '{{section_link}}',
   '{{source_link}}',
   '{{title}}',
   '{{section}}',
@@ -609,6 +610,7 @@ export class MarginSettingTab extends PluginSettingTab {
         }),
         renderTemplatePreviewWasm(s.excerptTemplate, {
           ...baseCtx,
+          section: '',
           content: t('settings.template.previewContent'),
         }),
       ]);
