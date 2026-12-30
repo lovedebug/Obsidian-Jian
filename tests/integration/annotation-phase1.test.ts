@@ -117,8 +117,7 @@ describe('annotations phase 1 (real WASM)', () => {
       'source_tag: k7m2',
       '---',
       '',
-      '## 摘要',
-      '<!-- jian:anchor {not-valid-json} -->',
+      '> [!quote] [↗](<obsidian://jian?sid=not-valid>)',
       '> 原句',
     ].join('\n');
 
@@ -273,7 +272,7 @@ describe('annotations phase 1 (real WASM)', () => {
       'Annotations/无关用户笔记.jian.md': '# 我只是普通笔记，没有协议头',
       'Annotations/nested/should-ignore--abcd.jian.md': mdA,
       'Annotations/corrupt--bad1.jian.md':
-        '---\njian_annotation_version: 1\nsource_path: a.md\nsource_tag: bad1\n---\n\n## x\n<!-- jian:anchor {bad} -->\n',
+        '---\njian_annotation_version: 1\nsource_path: a.md\nsource_tag: bad1\n---\n\n> [!quote] [↗](<obsidian://jian?sid=bad>)\n',
     });
 
     const index = new AnnotationIndex();

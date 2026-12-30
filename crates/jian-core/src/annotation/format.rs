@@ -1,7 +1,5 @@
 use std::collections::HashSet;
 
-use serde::{Deserialize, Serialize};
-
 use crate::anchor::TextQuoteSelector;
 use crate::annotation::path::normalize_vault_path;
 use crate::annotation::{
@@ -9,33 +7,6 @@ use crate::annotation::{
     AnnotationNote, AnnotationParseError, ExcerptRef, SelectionGroup, ANNOTATION_PROTOCOL_VERSION,
 };
 use crate::{build_jian_protocol_uri_with_ids, parse_jian_protocol_uri, strip_md_extension};
-
-// Legacy HTML comment markers (kept read-only for backward compatibility with early Phase 1 files)
-const LEGACY_ANCHOR_COMMENT_PREFIX: &str = "<!-- jian:anchor ";
-const LEGACY_NOTE_COMMENT_PREFIX: &str = "<!-- jian:note ";
-const COMMENT_SUFFIX: &str = " -->";
-
-#[derive(Debug, Serialize, Deserialize)]
-struct LegacyAnchorCommentPayload {
-    sid: String,
-    #[serde(default)]
-    prefix: String,
-    #[serde(default)]
-    suffix: String,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    excerpts: Vec<ExcerptRef>,
-    #[serde(default)]
-    orphaned: bool,
-    #[serde(default)]
-    archived: bool,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-struct LegacyNoteCommentPayload {
-    id: String,
-    created: String,
-    updated: String,
-}
 
 fn format_note_heading_time(created: &str) -> String {
     let trimmed = created.trim();
@@ -104,8 +75,8 @@ fn build_note_meta_uri(source_path: &str, sid: &str, note: &AnnotationNote) -> S
     )
 }
 
-/// Serializes an `AnnotationDocument` into clean, comment-free Markdown where
-/// Live Preview and Reading View show only readable quotes, `[↗ 定位原文]`, and numbered notes.
+/// Serializes an `AnnotationDocument` into Scheme A Markdown:
+/// `> [!quote] [↗](<obsidian://jian?...>)` callout cards + top-level `###### [time](<...>)` notes.
 pub fn serialize_annotation_document(
     doc: &AnnotationDocument,
 ) -> Result<String, AnnotationParseError> {
@@ -233,8 +204,7 @@ fn unquote_yaml_scalar(raw: &str) -> String {
     trimmed.to_string()
 }
 
-/// Parses a `*.jian.md` file into a structured `AnnotationDocument`.
-/// Supports both the clean comment-free URI format and legacy `<!-- jian:... -->` files.
+/// Parses a Scheme A `*.jian.md` file into a structured `AnnotationDocument`.
 pub fn parse_annotation_document(markdown: &str) -> Result<AnnotationDocument, AnnotationParseError> {
     let stripped = markdown.strip_prefix('\u{feff}').unwrap_or(markdown);
     let normalized = stripped.replace("\r\n", "\n");
@@ -295,43 +265,23 @@ pub fn parse_annotation_document(markdown: &str) -> Result<AnnotationDocument, A
             message: "missing or invalid frontmatter field 'source_tag'".into(),
         })?;
 
-    // Dispatch legacy HTML-comment format if detected
-    let body_text = lines[fm_end + 1..].join("\n");
-    if body_text.contains(LEGACY_ANCHOR_COMMENT_PREFIX) {
-        return parse_legacy_comment_body(&lines, fm_end, ver, src_path, src_tag);
-    }
-
-    parse_clean_uri_body(&lines, fm_end, ver, src_path, src_tag)
-}
-
-fn parse_clean_uri_body(
-    lines: &[&str],
-    fm_end: usize,
-    ver: u32,
-    src_path: String,
-    src_tag: String,
-) -> Result<AnnotationDocument, AnnotationParseError> {
-    let mut source_title = default_source_title(&src_path);
+    let source_title = default_source_title(&src_path);
     let mut groups: Vec<SelectionGroup> = Vec::new();
-
     let mut current_group: Option<SelectionGroup> = None;
     let mut current_quote_lines: Vec<String> = Vec::new();
-    let mut has_anchor = false;
 
-    struct ActiveListNote {
+    struct ActiveNote {
         id: String,
         created: String,
         updated: String,
-        indent_width: usize,
-        is_heading_note: bool,
         skip_leading_blank: bool,
         lines: Vec<String>,
     }
 
-    let mut current_note: Option<ActiveListNote> = None;
+    let mut current_note: Option<ActiveNote> = None;
     let mut active_fence: Option<(char, usize)> = None;
 
-    let flush_note = |group: &mut SelectionGroup, note_slot: &mut Option<ActiveListNote>| {
+    let flush_note = |group: &mut SelectionGroup, note_slot: &mut Option<ActiveNote>| {
         if let Some(mut n) = note_slot.take() {
             while n.lines.last().map(|l| l.is_empty()).unwrap_or(false) {
                 n.lines.pop();
@@ -348,67 +298,45 @@ fn parse_clean_uri_body(
     let flush_group = |groups: &mut Vec<SelectionGroup>,
                        group_slot: &mut Option<SelectionGroup>,
                        quote_lines: &mut Vec<String>,
-                       note_slot: &mut Option<ActiveListNote>,
-                       anchor_seen: &mut bool,
-                       line_no: usize|
-     -> Result<(), AnnotationParseError> {
+                       note_slot: &mut Option<ActiveNote>| {
         if let Some(mut g) = group_slot.take() {
-            if !*anchor_seen {
-                return Err(AnnotationParseError::CorruptSyntax {
-                    line: line_no,
-                    message: "selection group missing anchor link metadata".into(),
-                });
-            }
             flush_note(&mut g, note_slot);
             if !quote_lines.is_empty() {
                 g.exact = quote_lines.join("\n");
             }
             quote_lines.clear();
-            *anchor_seen = false;
             groups.push(g);
         }
-        Ok(())
     };
 
     for (idx, &raw_line) in lines.iter().enumerate().skip(fm_end + 1) {
         let line_no = idx + 1;
 
-        // Track fenced code blocks inside note bodies
+        // Track fenced code blocks inside note bodies so pseudo-headers inside code are never split
         if let Some(ref mut note) = current_note {
-            let unindented = strip_leading_spaces(raw_line, note.indent_width);
             if let Some((fence_ch, fence_len)) = active_fence {
                 note.skip_leading_blank = false;
-                note.lines.push(unindented.to_string());
-                if is_closing_fence(unindented, fence_ch, fence_len) {
+                note.lines.push(raw_line.to_string());
+                if is_closing_fence(raw_line, fence_ch, fence_len) {
                     active_fence = None;
                 }
                 continue;
-            } else if let Some(opening) = detect_opening_fence(unindented) {
+            } else if let Some(opening) = detect_opening_fence(raw_line) {
                 note.skip_leading_blank = false;
                 active_fence = Some(opening);
-                note.lines.push(unindented.to_string());
+                note.lines.push(raw_line.to_string());
                 continue;
             }
         }
 
-        // H1 title (legacy)
-        if current_group.is_none() && raw_line.starts_with("# ") {
-            if let Some(extracted) = extract_title_from_h1(raw_line) {
-                source_title = extracted;
-            }
-            continue;
-        }
-
-        // Scheme A selection group header: `> [!quote] ... [↗](<obsidian://jian?...>)`
-        if raw_line.trim_start().starts_with("> [!quote]") && raw_line.contains("obsidian://jian?") {
+        // Selection group callout header: `> [!quote] [↗](<obsidian://jian?...>)`
+        if raw_line.trim_start().starts_with("> [!quote]") {
             flush_group(
                 &mut groups,
                 &mut current_group,
                 &mut current_quote_lines,
                 &mut current_note,
-                &mut has_anchor,
-                line_no,
-            )?;
+            );
             let mut new_group = SelectionGroup {
                 sid: String::new(),
                 exact: String::new(),
@@ -420,40 +348,6 @@ fn parse_clean_uri_body(
                 notes: Vec::new(),
             };
             apply_anchor_uri_to_group(&mut new_group, raw_line, line_no)?;
-            has_anchor = true;
-            current_group = Some(new_group);
-            continue;
-        }
-
-        // Backward-compatible selection group (`## [sid](<obsidian://jian?...>)` or `## <sid>`)
-        if let Some(heading_rest) = raw_line.strip_prefix("## ") {
-            flush_group(
-                &mut groups,
-                &mut current_group,
-                &mut current_quote_lines,
-                &mut current_note,
-                &mut has_anchor,
-                line_no,
-            )?;
-            let heading_trimmed = heading_rest.trim();
-            let mut new_group = SelectionGroup {
-                sid: if is_valid_sid(heading_trimmed) {
-                    heading_trimmed.to_string()
-                } else {
-                    String::new()
-                },
-                exact: String::new(),
-                prefix: String::new(),
-                suffix: String::new(),
-                excerpts: Vec::new(),
-                orphaned: false,
-                archived: false,
-                notes: Vec::new(),
-            };
-            if heading_trimmed.contains("obsidian://jian?") {
-                apply_anchor_uri_to_group(&mut new_group, heading_trimmed, line_no)?;
-                has_anchor = true;
-            }
             current_group = Some(new_group);
             continue;
         }
@@ -461,13 +355,6 @@ fn parse_clean_uri_body(
         let Some(ref mut group) = current_group else {
             continue;
         };
-
-        // Backward-compatible anchor link line (`> — [↗ 定位原文](<obsidian://jian?...>)`)
-        if !has_anchor && raw_line.trim().starts_with("> — [") && raw_line.contains("obsidian://jian?") {
-            apply_anchor_uri_to_group(group, raw_line, line_no)?;
-            has_anchor = true;
-            continue;
-        }
 
         // Quote lines before notes begin
         if current_note.is_none() {
@@ -480,17 +367,15 @@ fn parse_clean_uri_body(
             }
         }
 
-        // Scheme A note header: `###### [YYYY-MM-DD HH:mm](<obsidian://jian?note=...>)`
+        // Note header: `###### [YYYY-MM-DD HH:mm](<obsidian://jian?note=...>)`
         if let Some(h6_rest) = raw_line.strip_prefix("###### ") {
-            if h6_rest.contains("obsidian://jian?note=") {
+            if h6_rest.contains("obsidian://jian?") {
                 flush_note(group, &mut current_note);
-                let (_, note_id, created, updated) = parse_note_item_first_line(h6_rest, line_no)?;
-                current_note = Some(ActiveListNote {
+                let (note_id, created, updated) = parse_note_header_uri(h6_rest, line_no)?;
+                current_note = Some(ActiveNote {
                     id: note_id,
                     created,
                     updated,
-                    indent_width: 0,
-                    is_heading_note: true,
                     skip_leading_blank: true,
                     lines: Vec::new(),
                 });
@@ -498,30 +383,7 @@ fn parse_clean_uri_body(
             }
         }
 
-        // Backward-compatible top-level numbered note item (`1. ... · [time](<obsidian://jian?note=...>)`)
-        if !current_note.as_ref().is_some_and(|n| n.is_heading_note) {
-            if let Some((prefix_len, item_rest)) = parse_numbered_list_item(raw_line) {
-                flush_note(group, &mut current_note);
-                let (first_body_opt, note_id, created, updated) =
-                    parse_note_item_first_line(item_rest, line_no)?;
-                let mut note_lines = Vec::new();
-                if let Some(first_body) = first_body_opt {
-                    note_lines.push(first_body);
-                }
-                current_note = Some(ActiveListNote {
-                    id: note_id,
-                    created,
-                    updated,
-                    indent_width: prefix_len,
-                    is_heading_note: false,
-                    skip_leading_blank: false,
-                    lines: note_lines,
-                });
-                continue;
-            }
-        }
-
-        // Continuation line inside current note
+        // Body lines inside current note
         if let Some(ref mut note) = current_note {
             if note.skip_leading_blank {
                 note.skip_leading_blank = false;
@@ -532,8 +394,7 @@ fn parse_clean_uri_body(
             if raw_line.trim().is_empty() {
                 note.lines.push(String::new());
             } else {
-                let unindented = strip_leading_spaces(raw_line, note.indent_width);
-                note.lines.push(unindented.to_string());
+                note.lines.push(raw_line.to_string());
             }
         }
     }
@@ -543,9 +404,7 @@ fn parse_clean_uri_body(
         &mut current_group,
         &mut current_quote_lines,
         &mut current_note,
-        &mut has_anchor,
-        lines.len(),
-    )?;
+    );
 
     Ok(AnnotationDocument {
         version: ver,
@@ -564,7 +423,7 @@ fn apply_anchor_uri_to_group(
     let uri = extract_obsidian_jian_uri(raw_line).ok_or_else(|| {
         AnnotationParseError::CorruptSyntax {
             line: line_no,
-            message: "invalid anchor obsidian://jian URI".into(),
+            message: "selection group missing obsidian://jian anchor URI".into(),
         }
     })?;
     let parsed = parse_jian_protocol_uri(uri).ok_or_else(|| {
@@ -573,7 +432,7 @@ fn apply_anchor_uri_to_group(
             message: "failed to decode anchor obsidian://jian URI".into(),
         }
     })?;
-    let sid = parsed.sid.unwrap_or_else(|| group.sid.clone());
+    let sid = parsed.sid.unwrap_or_default();
     if !is_valid_sid(&sid) {
         return Err(AnnotationParseError::CorruptSyntax {
             line: line_no,
@@ -599,30 +458,14 @@ fn apply_anchor_uri_to_group(
     Ok(())
 }
 
-fn parse_numbered_list_item(line: &str) -> Option<(usize, &str)> {
-    if line.starts_with(' ') || line.starts_with('\t') {
-        return None;
-    }
-    let digits = line.bytes().take_while(|b| b.is_ascii_digit()).count();
-    if digits == 0 {
-        return None;
-    }
-    let rest = &line[digits..];
-    if let Some(after) = rest.strip_prefix(". ") {
-        Some((digits + 2, after))
-    } else {
-        None
-    }
-}
-
-fn parse_note_item_first_line(
-    item_rest: &str,
+fn parse_note_header_uri(
+    h6_rest: &str,
     line_no: usize,
-) -> Result<(Option<String>, String, String, String), AnnotationParseError> {
-    let uri = extract_obsidian_jian_uri(item_rest).ok_or_else(|| {
+) -> Result<(String, String, String), AnnotationParseError> {
+    let uri = extract_obsidian_jian_uri(h6_rest).ok_or_else(|| {
         AnnotationParseError::CorruptSyntax {
             line: line_no,
-            message: "note item missing obsidian://jian?note=... metadata link".into(),
+            message: "note header missing obsidian://jian?note=... metadata link".into(),
         }
     })?;
     let note_id = extract_query_param(uri, "note").ok_or_else(|| {
@@ -639,20 +482,7 @@ fn parse_note_item_first_line(
     }
     let created = extract_query_param(uri, "c").unwrap_or_default();
     let updated = extract_query_param(uri, "u").unwrap_or_else(|| created.clone());
-
-    // Locate the start of `[<time>](<obsidian://jian?note=...)`
-    let uri_pos = item_rest.find("obsidian://jian?").unwrap();
-    let link_open = item_rest[..uri_pos].rfind('[').unwrap_or(0);
-    let before_link = &item_rest[..link_open];
-    let body_first = if let Some(stripped) = before_link.strip_suffix(" · ") {
-        Some(stripped.to_string())
-    } else if before_link.trim().is_empty() {
-        None
-    } else {
-        Some(before_link.trim_end().to_string())
-    };
-
-    Ok((body_first, note_id, created, updated))
+    Ok((note_id, created, updated))
 }
 
 fn extract_obsidian_jian_uri(line: &str) -> Option<&str> {
@@ -675,256 +505,6 @@ fn extract_query_param(uri: &str, target_key: &str) -> Option<String> {
         let (k, v) = pair.split_once('=')?;
         if k == target_key {
             return percent_decode(v);
-        }
-    }
-    None
-}
-
-fn strip_leading_spaces(line: &str, max_spaces: usize) -> &str {
-    let mut removed = 0usize;
-    for (i, ch) in line.char_indices() {
-        if removed >= max_spaces {
-            return &line[i..];
-        }
-        if ch == ' ' {
-            removed += 1;
-        } else {
-            return &line[i..];
-        }
-    }
-    ""
-}
-
-// --- Backward-compatible reader for early Phase 1 `<!-- jian:... -->` files ---
-
-fn parse_legacy_comment_body(
-    lines: &[&str],
-    fm_end: usize,
-    ver: u32,
-    src_path: String,
-    src_tag: String,
-) -> Result<AnnotationDocument, AnnotationParseError> {
-    let mut source_title = default_source_title(&src_path);
-    let mut groups: Vec<SelectionGroup> = Vec::new();
-
-    enum State {
-        Preamble,
-        InGroupHeader,
-        InNoteBody,
-    }
-
-    let mut state = State::Preamble;
-    let mut current_group: Option<SelectionGroup> = None;
-    let mut current_quote_lines: Vec<String> = Vec::new();
-    let mut has_anchor_comment = false;
-
-    let mut current_note_meta: Option<LegacyNoteCommentPayload> = None;
-    let mut current_note_body_lines: Vec<String> = Vec::new();
-    let mut active_fence: Option<(char, usize)> = None;
-
-    let flush_note = |group: &mut SelectionGroup,
-                      meta_slot: &mut Option<LegacyNoteCommentPayload>,
-                      body_lines: &mut Vec<String>| {
-        if let Some(meta) = meta_slot.take() {
-            while body_lines.last().map(|l| l.is_empty()).unwrap_or(false) {
-                body_lines.pop();
-            }
-            let body = body_lines.join("\n");
-            body_lines.clear();
-            group.notes.push(AnnotationNote {
-                id: meta.id,
-                created: meta.created,
-                updated: meta.updated,
-                body,
-            });
-        } else {
-            body_lines.clear();
-        }
-    };
-
-    let flush_group = |groups: &mut Vec<SelectionGroup>,
-                       group_slot: &mut Option<SelectionGroup>,
-                       quote_lines: &mut Vec<String>,
-                       meta_slot: &mut Option<LegacyNoteCommentPayload>,
-                       body_lines: &mut Vec<String>,
-                       anchor_seen: &mut bool,
-                       line_no: usize|
-     -> Result<(), AnnotationParseError> {
-        if let Some(mut g) = group_slot.take() {
-            if !*anchor_seen {
-                return Err(AnnotationParseError::CorruptSyntax {
-                    line: line_no,
-                    message: "selection group missing <!-- jian:anchor ... --> metadata".into(),
-                });
-            }
-            flush_note(&mut g, meta_slot, body_lines);
-            g.exact = quote_lines.join("\n");
-            quote_lines.clear();
-            *anchor_seen = false;
-            groups.push(g);
-        }
-        Ok(())
-    };
-
-    for (idx, &raw_line) in lines.iter().enumerate().skip(fm_end + 1) {
-        let line_no = idx + 1;
-
-        if matches!(state, State::InNoteBody) {
-            if let Some((fence_ch, fence_len)) = active_fence {
-                current_note_body_lines.push(raw_line.to_string());
-                if is_closing_fence(raw_line, fence_ch, fence_len) {
-                    active_fence = None;
-                }
-                continue;
-            } else if let Some(opening) = detect_opening_fence(raw_line) {
-                active_fence = Some(opening);
-                current_note_body_lines.push(raw_line.to_string());
-                continue;
-            }
-        }
-
-        if matches!(state, State::Preamble) && raw_line.starts_with("# ") {
-            if let Some(extracted) = extract_title_from_h1(raw_line) {
-                source_title = extracted;
-            }
-            continue;
-        }
-
-        if raw_line.starts_with("## ") {
-            flush_group(
-                &mut groups,
-                &mut current_group,
-                &mut current_quote_lines,
-                &mut current_note_meta,
-                &mut current_note_body_lines,
-                &mut has_anchor_comment,
-                line_no,
-            )?;
-            current_group = Some(SelectionGroup {
-                sid: String::new(),
-                exact: String::new(),
-                prefix: String::new(),
-                suffix: String::new(),
-                excerpts: Vec::new(),
-                orphaned: false,
-                archived: false,
-                notes: Vec::new(),
-            });
-            state = State::InGroupHeader;
-            continue;
-        }
-
-        if raw_line.starts_with("### ") {
-            if let Some(ref mut g) = current_group {
-                if !has_anchor_comment {
-                    return Err(AnnotationParseError::CorruptSyntax {
-                        line: line_no,
-                        message: "note started before <!-- jian:anchor ... --> metadata".into(),
-                    });
-                }
-                flush_note(g, &mut current_note_meta, &mut current_note_body_lines);
-                state = State::InNoteBody;
-                continue;
-            }
-        }
-
-        match state {
-            State::Preamble => {}
-            State::InGroupHeader => {
-                let trimmed = raw_line.trim();
-                if let Some(json_str) = extract_comment_json(trimmed, LEGACY_ANCHOR_COMMENT_PREFIX) {
-                    let payload: LegacyAnchorCommentPayload =
-                        serde_json::from_str(json_str).map_err(|e| {
-                            AnnotationParseError::CorruptSyntax {
-                                line: line_no,
-                                message: format!("invalid jian:anchor JSON: {e}"),
-                            }
-                        })?;
-                    if !is_valid_sid(&payload.sid) {
-                        return Err(AnnotationParseError::CorruptSyntax {
-                            line: line_no,
-                            message: format!("invalid sid '{}'", payload.sid),
-                        });
-                    }
-                    if let Some(ref mut g) = current_group {
-                        g.sid = payload.sid;
-                        g.prefix = payload.prefix;
-                        g.suffix = payload.suffix;
-                        g.excerpts = payload.excerpts;
-                        g.orphaned = payload.orphaned;
-                        g.archived = payload.archived;
-                        has_anchor_comment = true;
-                    }
-                } else if let Some(rest) = raw_line.strip_prefix("> ") {
-                    current_quote_lines.push(rest.to_string());
-                } else if raw_line == ">" {
-                    current_quote_lines.push(String::new());
-                }
-            }
-            State::InNoteBody => {
-                let trimmed = raw_line.trim();
-                if current_note_meta.is_none() {
-                    if let Some(json_str) = extract_comment_json(trimmed, LEGACY_NOTE_COMMENT_PREFIX) {
-                        let payload: LegacyNoteCommentPayload =
-                            serde_json::from_str(json_str).map_err(|e| {
-                                AnnotationParseError::CorruptSyntax {
-                                    line: line_no,
-                                    message: format!("invalid jian:note JSON: {e}"),
-                                }
-                            })?;
-                        if !is_valid_note_id(&payload.id) {
-                            return Err(AnnotationParseError::CorruptSyntax {
-                                line: line_no,
-                                message: format!("invalid note id '{}'", payload.id),
-                            });
-                        }
-                        current_note_meta = Some(payload);
-                        continue;
-                    } else if !trimmed.is_empty() {
-                        return Err(AnnotationParseError::CorruptSyntax {
-                            line: line_no,
-                            message: "note missing <!-- jian:note ... --> metadata".into(),
-                        });
-                    }
-                } else {
-                    current_note_body_lines.push(raw_line.to_string());
-                }
-            }
-        }
-    }
-
-    flush_group(
-        &mut groups,
-        &mut current_group,
-        &mut current_quote_lines,
-        &mut current_note_meta,
-        &mut current_note_body_lines,
-        &mut has_anchor_comment,
-        lines.len(),
-    )?;
-
-    Ok(AnnotationDocument {
-        version: ver,
-        source_path: src_path,
-        source_tag: src_tag,
-        source_title,
-        groups,
-    })
-}
-
-fn extract_comment_json<'a>(trimmed_line: &'a str, prefix: &str) -> Option<&'a str> {
-    let rest = trimmed_line.strip_prefix(prefix)?;
-    rest.strip_suffix(COMMENT_SUFFIX)
-}
-
-fn extract_title_from_h1(line: &str) -> Option<String> {
-    let start = line.find("[[")? + 2;
-    let end = line[start..].find("]]")? + start;
-    let inner = &line[start..end];
-    if let Some((_, alias)) = inner.split_once('|') {
-        let trimmed = alias.trim();
-        if !trimmed.is_empty() {
-            return Some(trimmed.to_string());
         }
     }
     None
@@ -1006,7 +586,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn round_trips_comment_free_uri_format_with_multiline_lists_and_code_blocks() {
+    fn round_trips_callout_and_h6_format_with_lists_and_code_blocks() {
         let doc = AnnotationDocument {
             version: ANNOTATION_PROTOCOL_VERSION,
             source_path: "阅读/深度工作.md".into(),
@@ -1029,59 +609,29 @@ mod tests {
                         id: "n-261230-3q8vn".into(),
                         created: "2026-12-30T10:15:00+09:00".into(),
                         updated: "2026-12-30T10:20:00+09:00".into(),
-                        body: "第一段想法。\n\n- 要点 1\n- 要点 2\n\n```ts\n## 伪选段标题\n1. 伪列表项\nconst arrow = \"-->\";\n```"
+                        body: "第一段想法。\n\n1. tet\n2. test\n\n```ts\n> [!quote] 伪选段\n###### 伪批注\n```"
                             .into(),
                     },
                     AnnotationNote {
                         id: "n-261230-8k2pq".into(),
                         created: "2026-12-30T11:00:00+09:00".into(),
                         updated: "2026-12-30T11:00:00+09:00".into(),
-                        body: "第二条简短想法。".into(),
+                        body: "1. 第一条\n2. 第二条".into(),
                     },
                 ],
             }],
         };
 
         let serialized = serialize_annotation_document(&doc).unwrap();
-        // Zero HTML comments, no raw sid H2 heading, no numbered list collision!
         assert!(!serialized.contains("<!--"));
-        assert!(!serialized.contains("# [["));
-        assert!(!serialized.contains("> — [↗ 定位原文]"));
         assert!(!serialized.contains("## [s-261230-k7m2a]"));
+        assert!(!serialized.contains("1. 1."));
         assert!(serialized.contains("> [!quote] [↗](<obsidian://jian?"));
         assert!(serialized.contains("###### [2026-12-30 10:15](<obsidian://jian?note=n-261230-3q8vn"));
-        assert!(serialized.contains("###### [2026-12-30 11:00](<obsidian://jian?note=n-261230-8k2pq"));
+        assert!(serialized.contains("\n1. 第一条\n2. 第二条\n"));
 
         let parsed = parse_annotation_document(&serialized).unwrap();
         assert_eq!(parsed, doc);
-
-        // Verify ordered lists inside note body never collide as `1. 1. tet`
-        let mut ol_doc = doc.clone();
-        ol_doc.groups[0].notes = vec![AnnotationNote {
-            id: "n-261230-3q8vn".into(),
-            created: "2026-12-30T10:15:00+09:00".into(),
-            updated: "2026-12-30T10:15:00+09:00".into(),
-            body: "1. tet\n2. test\n3. test\n4. gdsgdg".into(),
-        }];
-        let ol_md = serialize_annotation_document(&ol_doc).unwrap();
-        assert!(!ol_md.contains("1. 1. tet"));
-        assert!(ol_md.contains("\n1. tet\n2. test\n3. test\n4. gdsgdg\n"));
-        assert_eq!(parse_annotation_document(&ol_md).unwrap(), ol_doc);
-    }
-
-    #[test]
-    fn remains_backward_compatible_with_legacy_comment_files() {
-        let legacy = "---\njian_annotation_version: 1\nsource_path: a.md\nsource_tag: k7m2\n---\n\n# 批注 · [[a|a]]\n\n## 原句\n<!-- jian:anchor {\"sid\":\"s-261230-k7m2a\",\"prefix\":\"前\",\"suffix\":\"后\"} -->\n> 原句\n\n### 2026-12-30 10:15\n<!-- jian:note {\"id\":\"n-261230-3q8vn\",\"created\":\"2026-12-30T10:15:00+08:00\",\"updated\":\"2026-12-30T10:15:00+08:00\"} -->\n旧格式想法\n";
-        let parsed = parse_annotation_document(legacy).unwrap();
-        assert_eq!(parsed.groups.len(), 1);
-        assert_eq!(parsed.groups[0].notes[0].body, "旧格式想法");
-
-        // Also remain backward-compatible with previous `## [sid](<...>)` + `1. body · [time](<...>)` files
-        let prev_uri = "---\njian_annotation_version: 1\nsource_path: a.md\nsource_tag: k7m2\n---\n\n## [s-261230-k7m2a](<obsidian://jian?file=a.md&sid=s-261230-k7m2a>)\n> 原句\n\n1. 上一版格式想法 · [2026-12-30 10:15](<obsidian://jian?note=n-261230-3q8vn&file=a.md&sid=s-261230-k7m2a&c=2026-12-30T10%3A15%3A00%2B08%3A00&u=2026-12-30T10%3A15%3A00%2B08%3A00>)\n";
-        let parsed_prev = parse_annotation_document(prev_uri).unwrap();
-        assert_eq!(parsed_prev.groups.len(), 1);
-        assert_eq!(parsed_prev.groups[0].sid, "s-261230-k7m2a");
-        assert_eq!(parsed_prev.groups[0].notes[0].body, "上一版格式想法");
     }
 
     #[test]
@@ -1091,10 +641,12 @@ mod tests {
             Err(AnnotationParseError::NotJianAnnotationFile)
         );
         assert_eq!(
-            parse_annotation_document("---\njian_annotation_version: 99\nsource_path: a.md\nsource_tag: k7m2\n---\n"),
+            parse_annotation_document(
+                "---\njian_annotation_version: 99\nsource_path: a.md\nsource_tag: k7m2\n---\n"
+            ),
             Err(AnnotationParseError::UnsupportedVersion(99))
         );
-        let corrupt = "---\njian_annotation_version: 1\nsource_path: a.md\nsource_tag: k7m2\n---\n\n## 标题\n<!-- jian:anchor {bad json} -->\n> 原句\n";
+        let corrupt = "---\njian_annotation_version: 1\nsource_path: a.md\nsource_tag: k7m2\n---\n\n> [!quote] [↗](<obsidian://jian?sid=bad-sid>)\n> 原句\n";
         assert!(matches!(
             parse_annotation_document(corrupt),
             Err(AnnotationParseError::CorruptSyntax { .. })
