@@ -300,6 +300,12 @@
   color: var(--text-normal);
 }
 
+/* Suppress Obsidian's default external-link arrow on Jian protocol jump links so [↗] never renders as ↗↗ */
+a[href^="obsidian://jian?"].external-link {
+  background-image: none;
+  padding-right: 0;
+}
+
 .jian-tpl-designer {
   display: flex;
   flex-direction: column;
@@ -307,11 +313,21 @@
   padding: 12px 0 4px 0;
 }
 
+.jian-tpl-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
 .jian-tpl-preset-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .jian-tpl-row-label {
@@ -323,26 +339,24 @@
 .jian-tpl-preset-btn {
   display: inline-flex;
   align-items: center;
-  height: 28px;
-  padding: 0 11px;
-  border-radius: 6px;
-  border: 1px solid var(--background-modifier-border);
-  background-color: var(--background-primary);
-  color: var(--text-muted);
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 5px;
+  border: none;
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
   font-size: var(--font-ui-smaller, 12px);
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 110ms ease, color 110ms ease, border-color 110ms ease;
+  transition: background-color 110ms ease, color 110ms ease;
 }
 
 .jian-tpl-preset-btn:hover {
-  background-color: var(--background-modifier-hover);
-  color: var(--text-normal);
+  background-color: var(--background-modifier-border);
 }
 
 .jian-tpl-preset-btn.is-active {
   background-color: var(--interactive-accent);
-  border-color: var(--interactive-accent);
   color: var(--text-on-accent);
 }
 

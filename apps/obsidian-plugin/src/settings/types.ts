@@ -44,8 +44,7 @@ export const DEFAULT_EXCERPT_TEMPLATE = '- {{content}}\n\n  Source: {{source_lin
 export const EXCERPT_TEMPLATE_PRESETS = {
   minimal: '- {{content}} {{excerpt_link}}',
   quote: '> {{content}}\n> — {{excerpt_link}}',
-  callout: '> [!quote] {{file_link}} · {{excerpt_link}}\n> {{content}}',
-  classic: DEFAULT_EXCERPT_TEMPLATE,
+  callout: '> [!quote] {{excerpt_link}}\n> {{content}}',
 } as const;
 
 export type ExcerptTemplatePresetId = keyof typeof EXCERPT_TEMPLATE_PRESETS;

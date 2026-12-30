@@ -17,6 +17,7 @@ import { JIAN_ICON_ID } from '../ui/icons';
 import {
   AnchorMode,
   AnnotationBadgeStyle,
+  DEFAULT_EXCERPT_TEMPLATE,
   DEFAULT_SETTINGS,
   EXCERPT_TEMPLATE_PRESETS,
   ExcerptTemplatePresetId,
@@ -237,8 +238,10 @@ export class MarginSettingTab extends PluginSettingTab {
                 return 'custom';
               };
 
-              // Row 1: Preset pill buttons + Custom toggle
-              const presetBar = wrap.createDiv({ cls: 'jian-tpl-preset-bar' });
+              // Compact top control bar: [Excerpt format] + [Badge style]
+              const controlsBar = wrap.createDiv({ cls: 'jian-tpl-controls' });
+
+              const presetBar = controlsBar.createDiv({ cls: 'jian-tpl-preset-bar' });
               presetBar.createSpan({
                 cls: 'jian-tpl-row-label',
                 text: t('settings.template.presetLabel'),
@@ -247,7 +250,6 @@ export class MarginSettingTab extends PluginSettingTab {
                 { id: 'minimal', label: t('settings.template.preset.minimal') },
                 { id: 'quote', label: t('settings.template.preset.quote') },
                 { id: 'callout', label: t('settings.template.preset.callout') },
-                { id: 'classic', label: t('settings.template.preset.classic') },
                 { id: 'custom', label: t('settings.template.preset.custom') },
               ];
 
@@ -256,86 +258,7 @@ export class MarginSettingTab extends PluginSettingTab {
                 HTMLButtonElement
               >();
 
-              // Collapsible Custom editor box
-              const customBox = wrap.createDiv({ cls: 'jian-tpl-custom-box' });
-              const textarea = customBox.createEl('textarea', {
-                cls: 'jian-tpl-textarea',
-                attr: { rows: '3', placeholder: EXCERPT_TEMPLATE_PRESETS.minimal },
-              });
-              textarea.value = this.plugin.settings.excerptTemplate;
-
-              const varsRow = customBox.createDiv({ cls: 'jian-tpl-vars-row' });
-              varsRow.createSpan({
-                cls: 'jian-tpl-vars-label',
-                text: t('settings.template.varsHint'),
-              });
-              for (const token of TEMPLATE_VARIABLES) {
-                const chip = varsRow.createEl('button', {
-                  cls: 'clickable-icon jian-tpl-var-chip',
-                  text: token,
-                  attr: { type: 'button' },
-                });
-                chip.addEventListener('click', () => {
-                  const start = textarea.selectionStart ?? textarea.value.length;
-                  const end = textarea.selectionEnd ?? start;
-                  const next =
-                    textarea.value.slice(0, start) + token + textarea.value.slice(end);
-                  textarea.value = next;
-                  textarea.focus();
-                  textarea.setSelectionRange(start + token.length, start + token.length);
-                  this.plugin.settings.excerptTemplate = next;
-                  syncPresetUi();
-                  void this.plugin.saveSettings();
-                  void this.refreshPreview();
-                });
-              }
-
-              const syncPresetUi = (): void => {
-                const current = detectPreset(this.plugin.settings.excerptTemplate);
-                const showCustom = this.customEditorOpen || current === 'custom';
-                customBox.toggleClass('is-hidden', !showCustom);
-                for (const [id, btn] of presetButtons.entries()) {
-                  const isActive =
-                    id === 'custom' ? showCustom : !showCustom && id === current;
-                  btn.toggleClass('is-active', isActive);
-                }
-              };
-
-              for (const entry of presetEntries) {
-                const btn = presetBar.createEl('button', {
-                  cls: 'clickable-icon jian-tpl-preset-btn',
-                  text: entry.label,
-                  attr: { type: 'button' },
-                });
-                presetButtons.set(entry.id, btn);
-                btn.addEventListener('click', () => {
-                  if (entry.id === 'custom') {
-                    this.customEditorOpen = !this.customEditorOpen;
-                    textarea.value = this.plugin.settings.excerptTemplate;
-                    syncPresetUi();
-                    if (this.customEditorOpen) textarea.focus();
-                  } else {
-                    const nextTpl = EXCERPT_TEMPLATE_PRESETS[entry.id];
-                    this.customEditorOpen = false;
-                    this.plugin.settings.excerptTemplate = nextTpl;
-                    textarea.value = nextTpl;
-                    syncPresetUi();
-                    void this.plugin.saveSettings();
-                    void this.refreshPreview();
-                  }
-                });
-              }
-
-              textarea.addEventListener('input', () => {
-                this.plugin.settings.excerptTemplate = textarea.value;
-                this.customEditorOpen = true;
-                syncPresetUi();
-                void this.plugin.saveSettings();
-                void this.refreshPreview();
-              });
-
-              // Row 2: Annotation badge style selector (matches multi-highlight demo)
-              const badgeBar = wrap.createDiv({ cls: 'jian-tpl-preset-bar' });
+              const badgeBar = controlsBar.createDiv({ cls: 'jian-tpl-preset-bar' });
               badgeBar.createSpan({
                 cls: 'jian-tpl-row-label',
                 text: t('settings.template.badgeLabel'),
@@ -367,6 +290,93 @@ export class MarginSettingTab extends PluginSettingTab {
                 });
               }
               syncBadgeUi();
+
+              // Collapsible Custom editor box (defaults to classic template when opened from a preset)
+              let customDraft =
+                detectPreset(this.plugin.settings.excerptTemplate) === 'custom'
+                  ? this.plugin.settings.excerptTemplate
+                  : DEFAULT_EXCERPT_TEMPLATE;
+              const customBox = wrap.createDiv({ cls: 'jian-tpl-custom-box' });
+              const textarea = customBox.createEl('textarea', {
+                cls: 'jian-tpl-textarea',
+                attr: { rows: '3', placeholder: DEFAULT_EXCERPT_TEMPLATE },
+              });
+              textarea.value = customDraft;
+
+              const varsRow = customBox.createDiv({ cls: 'jian-tpl-vars-row' });
+              varsRow.createSpan({
+                cls: 'jian-tpl-vars-label',
+                text: t('settings.template.varsHint'),
+              });
+              for (const token of TEMPLATE_VARIABLES) {
+                const chip = varsRow.createEl('button', {
+                  cls: 'clickable-icon jian-tpl-var-chip',
+                  text: token,
+                  attr: { type: 'button' },
+                });
+                chip.addEventListener('click', () => {
+                  const start = textarea.selectionStart ?? textarea.value.length;
+                  const end = textarea.selectionEnd ?? start;
+                  const next =
+                    textarea.value.slice(0, start) + token + textarea.value.slice(end);
+                  textarea.value = next;
+                  customDraft = next;
+                  textarea.focus();
+                  textarea.setSelectionRange(start + token.length, start + token.length);
+                  this.plugin.settings.excerptTemplate = next;
+                  this.customEditorOpen = true;
+                  syncPresetUi();
+                  void this.plugin.saveSettings();
+                  void this.refreshPreview();
+                });
+              }
+
+              const syncPresetUi = (): void => {
+                const current = detectPreset(this.plugin.settings.excerptTemplate);
+                const showCustom = this.customEditorOpen || current === 'custom';
+                customBox.toggleClass('is-hidden', !showCustom);
+                for (const [id, btn] of presetButtons.entries()) {
+                  const isActive =
+                    id === 'custom' ? showCustom : !showCustom && id === current;
+                  btn.toggleClass('is-active', isActive);
+                }
+              };
+
+              for (const entry of presetEntries) {
+                const btn = presetBar.createEl('button', {
+                  cls: 'clickable-icon jian-tpl-preset-btn',
+                  text: entry.label,
+                  attr: { type: 'button' },
+                });
+                presetButtons.set(entry.id, btn);
+                btn.addEventListener('click', () => {
+                  if (entry.id === 'custom') {
+                    this.customEditorOpen = true;
+                    textarea.value = customDraft;
+                    this.plugin.settings.excerptTemplate = customDraft;
+                    syncPresetUi();
+                    textarea.focus();
+                    void this.plugin.saveSettings();
+                    void this.refreshPreview();
+                  } else {
+                    const nextTpl = EXCERPT_TEMPLATE_PRESETS[entry.id];
+                    this.customEditorOpen = false;
+                    this.plugin.settings.excerptTemplate = nextTpl;
+                    syncPresetUi();
+                    void this.plugin.saveSettings();
+                    void this.refreshPreview();
+                  }
+                });
+              }
+
+              textarea.addEventListener('input', () => {
+                customDraft = textarea.value;
+                this.plugin.settings.excerptTemplate = textarea.value;
+                this.customEditorOpen = true;
+                syncPresetUi();
+                void this.plugin.saveSettings();
+                void this.refreshPreview();
+              });
 
               // Live Preview container with [Preview | Source] toggle
               const previewWrap = wrap.createDiv({ cls: 'margin-template-preview-wrap' });
@@ -590,7 +600,7 @@ export class MarginSettingTab extends PluginSettingTab {
 
     let combinedMd: string;
     try {
-      const [first, second, third] = await Promise.all([
+      const [first, second] = await Promise.all([
         renderTemplatePreviewWasm(s.excerptTemplate, {
           ...baseCtx,
           content: t('settings.template.previewSingle'),
@@ -599,12 +609,11 @@ export class MarginSettingTab extends PluginSettingTab {
           ...baseCtx,
           content: t('settings.template.previewContent'),
         }),
-        renderTemplatePreviewWasm(s.excerptTemplate, {
-          ...baseCtx,
-          content: t('settings.template.previewThird'),
-        }),
       ]);
-      combinedMd = `### ${fileLink}\n\n${first}\n\n${second}\n\n${third}`;
+      const isCompactList =
+        s.excerptTemplate.trimStart().startsWith('- ') && !s.excerptTemplate.includes('\n\n');
+      const joiner = isCompactList ? '\n' : '\n\n';
+      combinedMd = `### ${fileLink}\n\n${first}${joiner}${second}`;
     } catch {
       combinedMd = s.excerptTemplate;
     }
@@ -624,10 +633,9 @@ export class MarginSettingTab extends PluginSettingTab {
       );
       if (seq !== this.previewSeq) return;
 
-      // Inject live annotation badges (1, 3, 0) beside rendered jump links so users preview
-      // both excerpt layout and badge style together — works for all presets & custom templates.
+      // Inject live annotation badge on the 1st excerpt (count=1) and leave the 2nd unannotated (count=0)
       const badgeStyle = s.annotationBadgeStyle ?? 'pill';
-      const demoCounts = [1, 3, 0];
+      const demoCounts = [1, 0];
       const jumpLinks = Array.from(
         renderedTarget.querySelectorAll<HTMLAnchorElement>('a[href^="obsidian://jian?"]'),
       );
