@@ -1,9 +1,16 @@
 export const memory: WebAssembly.Memory;
+export const build_jian_uri_json: (a: number, b: number) => [number, number];
+export const detect_duplicate_eids_json: (a: number, b: number) => [number, number];
 export const extract_highlights_json: (a: number, b: number) => [number, number];
 export const locate_quote_json: (a: number, b: number) => [number, number];
+export const merge_annotation_docs_json: (a: number, b: number) => [number, number];
+export const parse_annotation_doc_json: (a: number, b: number) => [number, number];
+export const parse_jian_uri_json: (a: number, b: number) => [number, number];
 export const plan_capture_json: (a: number, b: number) => [number, number];
 export const plan_highlight_only_json: (a: number, b: number) => [number, number];
 export const render_template_preview_json: (a: number, b: number) => [number, number];
+export const serialize_annotation_doc_json: (a: number, b: number) => [number, number];
+export const validate_annotation_path_json: (a: number, b: number) => [number, number];
 export const __wbindgen_externrefs: WebAssembly.Table;
 export const __wbindgen_malloc: (a: number, b: number) => number;
 export const __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;

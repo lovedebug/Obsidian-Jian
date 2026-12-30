@@ -1,10 +1,17 @@
 import {
+  build_jian_uri_json,
+  detect_duplicate_eids_json,
   extract_highlights_json,
   initSync,
   locate_quote_json,
+  merge_annotation_docs_json,
+  parse_annotation_doc_json,
+  parse_jian_uri_json,
   plan_capture_json,
   plan_highlight_only_json,
   render_template_preview_json,
+  serialize_annotation_doc_json,
+  validate_annotation_path_json,
 } from '../wasm-pkg/jian_wasm';
 import wasmBytes from '../wasm-pkg/jian_wasm_bg.wasm';
 
@@ -84,6 +91,78 @@ export interface TemplatePreviewContext {
   block_id: string;
   date: string;
   time: string;
+}
+
+export interface ExcerptRef {
+  eid: string;
+  target_path: string;
+  snapshot_hint?: string | null;
+}
+
+export interface AnnotationNote {
+  id: string;
+  created: string;
+  updated: string;
+  body: string;
+}
+
+export interface SelectionGroup {
+  sid: string;
+  exact: string;
+  prefix: string;
+  suffix: string;
+  excerpts: ExcerptRef[];
+  orphaned: boolean;
+  archived: boolean;
+  notes: AnnotationNote[];
+}
+
+export interface AnnotationDocument {
+  version: number;
+  source_path: string;
+  source_tag: string;
+  source_title: string;
+  groups: SelectionGroup[];
+}
+
+export interface MergeAnnotationDocsResult {
+  document: AnnotationDocument;
+  added_groups: number;
+  merged_notes: number;
+  conflict_copies: number;
+}
+
+export interface DuplicateEidOccurrence {
+  source_path: string;
+  sid: string;
+  target_path: string;
+}
+
+export interface DuplicateEidConflict {
+  eid: string;
+  occurrences: DuplicateEidOccurrence[];
+}
+
+export interface ParsedJianUri {
+  vault: string | null;
+  file: string;
+  section: string | null;
+  quote: TextQuoteSelector | null;
+  sid: string | null;
+  eid: string | null;
+}
+
+export interface ValidateAnnotationPathRequest {
+  annotation_dir: string;
+  file_path?: string;
+  source_path?: string;
+  source_tag?: string;
+}
+
+export interface ValidateAnnotationPathResult {
+  normalized_dir: string;
+  is_protected?: boolean;
+  filename?: string;
 }
 
 interface WasmEnvelope<T> {
@@ -173,4 +252,59 @@ export async function renderTemplatePreviewWasm(
 export async function extractHighlightsWasm(markdown: string): Promise<HighlightRecord[]> {
   await ensureWasmReady();
   return unwrapEnvelope<HighlightRecord[]>(extract_highlights_json(markdown));
+}
+
+export async function parseAnnotationDocWasm(markdown: string): Promise<AnnotationDocument> {
+  await ensureWasmReady();
+  return unwrapEnvelope<AnnotationDocument>(parse_annotation_doc_json(markdown));
+}
+
+export async function serializeAnnotationDocWasm(doc: AnnotationDocument): Promise<string> {
+  await ensureWasmReady();
+  return unwrapEnvelope<string>(serialize_annotation_doc_json(JSON.stringify(doc)));
+}
+
+export async function mergeAnnotationDocsWasm(
+  primary: AnnotationDocument,
+  secondary: AnnotationDocument,
+): Promise<MergeAnnotationDocsResult> {
+  await ensureWasmReady();
+  return unwrapEnvelope<MergeAnnotationDocsResult>(
+    merge_annotation_docs_json(JSON.stringify({ primary, secondary })),
+  );
+}
+
+export async function detectDuplicateEidsWasm(
+  docs: AnnotationDocument[],
+): Promise<DuplicateEidConflict[]> {
+  await ensureWasmReady();
+  return unwrapEnvelope<DuplicateEidConflict[]>(
+    detect_duplicate_eids_json(JSON.stringify(docs)),
+  );
+}
+
+export async function buildJianUriWasm(request: {
+  vault_name: string;
+  source_path: string;
+  quote?: TextQuoteSelector | null;
+  section?: string | null;
+  sid?: string | null;
+  eid?: string | null;
+}): Promise<string> {
+  await ensureWasmReady();
+  return unwrapEnvelope<string>(build_jian_uri_json(JSON.stringify(request)));
+}
+
+export async function parseJianUriWasm(uri: string): Promise<ParsedJianUri | null> {
+  await ensureWasmReady();
+  return unwrapEnvelope<ParsedJianUri | null>(parse_jian_uri_json(uri));
+}
+
+export async function validateAnnotationPathWasm(
+  request: ValidateAnnotationPathRequest,
+): Promise<ValidateAnnotationPathResult> {
+  await ensureWasmReady();
+  return unwrapEnvelope<ValidateAnnotationPathResult>(
+    validate_annotation_path_json(JSON.stringify(request)),
+  );
 }

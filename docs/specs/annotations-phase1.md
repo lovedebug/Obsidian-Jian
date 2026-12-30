@@ -1,6 +1,6 @@
 # 批注 · 第 1 期实施规格（格式往返、`sid`/`eid` 协议与纯内存索引）
 
-- Status: In Review（待维护者确认后开始编码实现）
+- Status: Implemented（2026-12-30 · 已通过 Rust 29 项单元测试、Vitest 17 项集成测试、typecheck、lint 与 WASM 构建）
 - 更新日期：2026-12-30 · 目标阶段：批注第 1 期（基础数据层，不改动现有用户可见行为）
 - 关联文档：[总规格](annotations.md)（Approved）· [ADR-0001](../adr/0001-rust-core-inlined-wasm.md) · [ADR-0002](../adr/0002-plugin-identity.md) · [ADR-0006](../adr/0006-annotation-storage.md) · [ADR-0007](../adr/0007-annotation-lifecycle.md)
 
@@ -42,11 +42,11 @@
 ## 3. 数据结构与文件格式契约
 
 ### 3.1 身份标识规则（由宿主生成、Rust 校验）
-- 为保持 `jian-core` 确定性且不引入 `getrandom` WASM 胶水，高熵随机 ID 由 TypeScript 宿主用标准 Web Crypto `crypto.getRandomValues` 生成，Rust 侧校验格式并在当前文档内检查唯一性：
-  - `source_tag`：6 位小写十六进制，如 `a83f21`（`/^[0-9a-f]{6}$/`）
-  - `sid`（选段 ID）：`s_` + 10 位小写十六进制，如 `s_7f3a12c9a1`（40 bit 熵，单篇内与跨端离线并发均无碰撞）
-  - `eid`（摘录 ID）：`e_` + 10 位小写十六进制，如 `e_9c210b4f20`
-  - `note.id`（批注 ID）：`a_` + 10 位小写十六进制，如 `a_01c9f4b28e`
+- 为保持 `jian-core` 确定性且不引入 `getrandom` WASM 胶水，ID 由 TypeScript 宿主基于本地日期与标准 Web Crypto `crypto.getRandomValues` 生成，Rust 侧做零正则字节校验并在当前文档内检查唯一性（纯 ASCII `a-z0-9-`，在 `obsidian://jian` URI 中免百分号转义）：
+  - `source_tag`：4 位小写 base36（`0-9a-z`），如 `k7m2`（167 万空间，文件名 `<清洗后源笔记名>--k7m2.jian.md`）
+  - `sid`（选段 ID）：`s-YYMMDD-<5位base36>`，如 `s-261230-k7m2a`（14 字节，单日 6046 万空间，可读且天然按天有序）
+  - `eid`（摘录 ID）：`e-YYMMDD-<5位base36>`，如 `e-261230-9p4xm`
+  - `note.id`（批注 ID）：`n-YYMMDD-<5位base36>`，如 `n-261230-3q8vn`
 
 ### 3.2 Rust 核心模型（`crates/jian-core/src/annotation/mod.rs`）
 
@@ -57,7 +57,7 @@ pub const ANNOTATION_PROTOCOL_VERSION: u32 = 1;
 pub struct AnnotationDocument {
     pub version: u32,                // 必须 == 1
     pub source_path: String,         // 规范化库内相对路径，如 "阅读/深度工作.md"
-    pub source_tag: String,          // 固定 6 位小写 hex
+    pub source_tag: String,          // 固定 4 位小写 base36（兼容读取历史 4–8 位字母数字）
     pub source_title: String,        // 仅用于渲染顶栏 `# 批注 · [[...|title]]`，可随改名更新
     pub groups: Vec<SelectionGroup>,
 }
@@ -101,17 +101,17 @@ pub struct AnnotationNote {
 ---
 jian_annotation_version: 1
 source_path: 阅读/深度工作.md
-source_tag: a83f21
+source_tag: k7m2
 ---
 
 # 批注 · [[阅读/深度工作|深度工作]]
 
 ## 深度工作需要刻意练习
-<!-- jian:anchor {"sid":"s_7f3a12c9a1","prefix":"第一章指出","suffix":"，否则难以持续产出。","excerpts":[{"eid":"e_9c210b4f20","target_path":"日记/2026-12-30.md"}]} -->
+<!-- jian:anchor {"sid":"s-261230-k7m2a","prefix":"第一章指出","suffix":"，否则难以持续产出。","excerpts":[{"eid":"e-261230-9p4xm","target_path":"日记/2026-12-30.md"}]} -->
 > 深度工作需要刻意练习
 
 ### 2026-12-30 10:15
-<!-- jian:note {"id":"a_01c9f4b28e","created":"2026-12-30T10:15:00+09:00","updated":"2026-12-30T10:20:00+09:00"} -->
+<!-- jian:note {"id":"n-261230-3q8vn","created":"2026-12-30T10:15:00+09:00","updated":"2026-12-30T10:20:00+09:00"} -->
 每天尝试两小时不被打断的深度工作。
 
 - 上午 9:00–11:00 关闭消息通知

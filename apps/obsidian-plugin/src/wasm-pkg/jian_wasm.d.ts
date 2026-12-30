@@ -1,4 +1,14 @@
 /**
+ * Builds an `obsidian://jian?...` URI carrying optional `sid` and `eid`.
+ */
+export function build_jian_uri_json(request_json: string): string;
+
+/**
+ * Detects duplicate `eid` occurrences across a list of `AnnotationDocument`s.
+ */
+export function detect_duplicate_eids_json(docs_json: string): string;
+
+/**
  * Extracts all highlights from a Markdown document (foundation for V2 sync).
  */
 export function extract_highlights_json(markdown: string): string;
@@ -7,6 +17,21 @@ export function extract_highlights_json(markdown: string): string;
  * Resolves a W3C TextQuoteSelector back to exact UTF-16 character offsets in raw Markdown.
  */
 export function locate_quote_json(request_json: string): string;
+
+/**
+ * Merges two `AnnotationDocument` files sharing the same `source_path` without losing text.
+ */
+export function merge_annotation_docs_json(request_json: string): string;
+
+/**
+ * Parses a `*.jian.md` annotation document.
+ */
+export function parse_annotation_doc_json(markdown: string): string;
+
+/**
+ * Parses an `obsidian://jian?...` URI into structured fields including `sid` and `eid`.
+ */
+export function parse_jian_uri_json(uri: string): string;
 
 /**
  * Computes an atomic cross-paragraph capture plan (source edits + target note merge).
@@ -23,15 +48,32 @@ export function plan_highlight_only_json(request_json: string): string;
  */
 export function render_template_preview_json(request_json: string): string;
 
+/**
+ * Serializes an `AnnotationDocument` into human-readable `*.jian.md` Markdown.
+ */
+export function serialize_annotation_doc_json(doc_json: string): string;
+
+/**
+ * Validates an annotation directory, checks anti-nesting protection, and optionally builds a flat filename.
+ */
+export function validate_annotation_path_json(request_json: string): string;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly build_jian_uri_json: (a: number, b: number) => [number, number];
+    readonly detect_duplicate_eids_json: (a: number, b: number) => [number, number];
     readonly extract_highlights_json: (a: number, b: number) => [number, number];
     readonly locate_quote_json: (a: number, b: number) => [number, number];
+    readonly merge_annotation_docs_json: (a: number, b: number) => [number, number];
+    readonly parse_annotation_doc_json: (a: number, b: number) => [number, number];
+    readonly parse_jian_uri_json: (a: number, b: number) => [number, number];
     readonly plan_capture_json: (a: number, b: number) => [number, number];
     readonly plan_highlight_only_json: (a: number, b: number) => [number, number];
     readonly render_template_preview_json: (a: number, b: number) => [number, number];
+    readonly serialize_annotation_doc_json: (a: number, b: number) => [number, number];
+    readonly validate_annotation_path_json: (a: number, b: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
