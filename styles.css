@@ -462,6 +462,8 @@ a[href^="obsidian://jian?"].external-link {
 
 .jian-tpl-preview-rendered h3 {
   margin: 0 0 10px 0;
+  padding: 0;
+  text-indent: 0;
   font-size: 1.04em;
   font-weight: var(--font-semibold, 600);
 }
@@ -477,10 +479,42 @@ a[href^="obsidian://jian?"].external-link {
 
 .jian-tpl-preview-rendered blockquote {
   margin: 0 0 10px 0;
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid var(--blockquote-border-color, var(--interactive-accent));
+  background: transparent;
+}
+
+.jian-tpl-preview-rendered blockquote > p:first-child {
+  margin-top: 0;
+}
+
+.jian-tpl-preview-rendered blockquote > p:last-child {
+  margin-bottom: 0;
 }
 
 .jian-tpl-preview-rendered .callout {
   margin: 0 0 10px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+}
+
+.jian-tpl-preview-rendered .callout-title {
+  gap: 6px;
+  font-size: var(--font-ui-smaller, 12px);
+}
+
+.jian-tpl-preview-rendered .callout-content {
+  padding-left: 0;
+  margin-top: 6px;
+}
+
+.jian-tpl-preview-rendered .callout-content > p:first-child {
+  margin-top: 0;
+}
+
+.jian-tpl-preview-rendered .callout-content > p:last-child {
+  margin-bottom: 0;
 }
 
 .jian-tpl-designer .is-hidden {

@@ -400,7 +400,9 @@ export class MarginSettingTab extends PluginSettingTab {
                 attr: { type: 'button' },
               });
 
-              const renderedEl = previewWrap.createDiv({ cls: 'jian-tpl-preview-rendered' });
+              const renderedEl = previewWrap.createDiv({
+                cls: 'jian-tpl-preview-rendered markdown-rendered',
+              });
               const codeEl = previewWrap.createEl('pre', { cls: 'margin-template-preview' });
               this.previewRenderedEl = renderedEl;
               this.previewCodeEl = codeEl;
