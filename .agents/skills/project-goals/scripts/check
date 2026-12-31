@@ -32,7 +32,7 @@ node -e '
 
 npm run -s build
 git diff --exit-code -- manifest.json versions.json styles.css apps/obsidian-plugin/versions.json || { echo "根目录的清单或样式没有同步"; exit 1; }
-if grep -oE 'require\("[^"]+"\)' main.js | grep -v '"obsidian"'; then echo "main.js 依赖了 obsidian 以外的模块"; exit 1; fi
+if grep -oE 'require\("[^"]+"\)' main.js | grep -vE '^require\("(obsidian|@codemirror/(state|view))"\)$'; then echo "main.js 依赖了允许列表以外的模块"; exit 1; fi
 if grep -oE '\b(fetch|requestUrl|XMLHttpRequest|WebSocket|sendBeacon)\(' main.js; then echo "main.js 里有联网调用"; exit 1; fi
 
 # 不用 wasm-pack：它要写用户缓存目录，Codex 沙箱不允许；完整构建由 CI 负责

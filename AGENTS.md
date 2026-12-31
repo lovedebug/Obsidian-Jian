@@ -24,7 +24,7 @@ npm test             # Rust cargo test --workspace + Vitest 单元与真实 WASM
 ## 不可妥协的红线
 
 - **严格分层**：`crates/jian-core` 绝不能依赖 Obsidian API、DOM 或浏览器全局对象。所有 Markdown 解析、高亮、锚定、模板渲染、去重与同步逻辑必须留在 Rust 中，以便 `jian-wasm` 和未来的 `jian-cli` 复用。
-- **单文件内联 WASM（`isDesktopOnly: false`）**：`main.js` 必须通过 esbuild（`loader: { '.wasm': 'binary' }`）内联 `.wasm` 二进制，零 Node.js 内置模块导入，仅依赖 `obsidian`。
+- **单文件内联 WASM（`isDesktopOnly: false`）**：`main.js` 必须通过 esbuild（`loader: { '.wasm': 'binary' }`）内联 `.wasm` 二进制，零 Node.js 内置模块导入，仅依赖 `obsidian` 及 Obsidian 内置的 `@codemirror/state`、`@codemirror/view`。
 - **Obsidian 社区插件合规**：
   - 绝不为命令硬编码默认快捷键。
   - 绝不使用 `innerHTML` / 未经净化的 HTML 注入，也不得包含未声明的网络遥测。
