@@ -182,7 +182,7 @@ describe('annotations phase 3 (migration, rename, dual-file merge & 500/5000 ben
       '归档/深度工作精读.md',
       '深度工作精读',
     );
-    expect(mock.hasFile('Annotations/深度工作精读--k7m2.jian.md')).toBe(true);
+    expect(mock.hasFile('Annotations/深度工作精读.jian.md')).toBe(true);
     expect(mock.hasFile('Annotations/深度工作--k7m2.jian.md')).toBe(false);
     expect(index.getBySourcePath('归档/深度工作精读.md')).not.toBeNull();
   });

@@ -1,14 +1,9 @@
-import { App, Component, MarkdownRenderer, Menu, Modal, Notice, TFile } from 'obsidian';
+import { App, Component, MarkdownRenderer, Modal, Notice } from 'obsidian';
 
 import { t } from '../services/i18n';
-import { promptForTargetNote } from './note-suggester';
-
-export type ExcerptDestinationOption = 'none' | 'daily' | 'default' | 'custom';
 
 export interface AnnotationEditorSubmitPayload {
   body: string;
-  excerptDestination: ExcerptDestinationOption;
-  customTargetFile?: TFile | null;
 }
 
 export interface AnnotationEditorOptions {
@@ -16,18 +11,14 @@ export interface AnnotationEditorOptions {
   quotePreview: string;
   initialBody?: string;
   sourceFilePath?: string;
-  defaultNoteName?: string | null;
-  /** Basenames of notes that already have a linked excerpt for this highlight. */
-  linkedExcerptNames?: string[];
   /** Optional handler to save any draft and open the `*.jian.md` file in Obsidian's native Live Preview editor. */
   onOpenInNote?: (draftBody: string) => Promise<void>;
   onSubmit: (payload: AnnotationEditorSubmitPayload) => Promise<void>;
 }
 
 /**
- * Unified desktop + mobile Modal editor for Jian annotations (ADR-0006/0007).
- * Route 3: lightweight Markdown toolbar, Enter auto-list continuation, Ctrl/Cmd+B/I,
- * [Edit | Preview] native Obsidian MarkdownRenderer toggle, and direct jump to `*.jian.md`.
+ * Expanded Markdown editor modal for Jian annotations (opened via `⤢` from the inline popover or sidebar).
+ * Supports Ctrl/Cmd+B/I, Enter auto-list continuation, [Edit | Preview], and direct jump to `*.jian.md`.
  */
 export class AnnotationEditorModal extends Modal {
   private textareaEl: HTMLTextAreaElement | null = null;
@@ -36,9 +27,6 @@ export class AnnotationEditorModal extends Modal {
   private previewSeq = 0;
   private editorMode: 'edit' | 'preview' = 'edit';
   private saveBtnEl: HTMLButtonElement | null = null;
-  private excerptRowEl: HTMLElement | null = null;
-  private selectedDestination: ExcerptDestinationOption = 'none';
-  private customTargetFile: TFile | null = null;
   private submitting = false;
 
   constructor(
@@ -173,11 +161,6 @@ export class AnnotationEditorModal extends Modal {
       }
     });
 
-    if (this.options.mode === 'create') {
-      this.excerptRowEl = contentEl.createDiv({ cls: 'jian-annotation-excerpt-row' });
-      this.renderSmartExcerptRow();
-    }
-
     const actions = contentEl.createDiv({ cls: 'jian-annotation-modal-actions' });
     const cancelBtn = actions.createEl('button', {
       text: t('annotation.modal.cancel'),
@@ -284,90 +267,6 @@ export class AnnotationEditorModal extends Modal {
     return false;
   }
 
-  private renderSmartExcerptRow(): void {
-    const row = this.excerptRowEl;
-    if (!row) return;
-    row.empty();
-
-    const linkedNames = this.options.linkedExcerptNames ?? [];
-    if (linkedNames.length > 0) {
-      row.createSpan({
-        cls: 'jian-annotation-linked-hint',
-        text: t('annotation.modal.linkedTo', { names: linkedNames.join('、') }),
-      });
-    }
-
-    if (this.selectedDestination !== 'none') {
-      const targetLabel =
-        this.selectedDestination === 'daily'
-          ? t('annotation.modal.excerptDaily')
-          : this.selectedDestination === 'default' && this.options.defaultNoteName
-            ? this.options.defaultNoteName
-            : this.customTargetFile?.basename ?? '';
-
-      const chip = row.createDiv({ cls: 'jian-annotation-excerpt-chip' });
-      chip.createSpan({
-        text: t('annotation.modal.willExcerptTo', { name: targetLabel }),
-      });
-      const clearBtn = chip.createEl('button', {
-        cls: 'clickable-icon jian-ann-icon-btn',
-        text: '×',
-        attr: { type: 'button', 'aria-label': t('annotation.modal.cancel') },
-      });
-      clearBtn.addEventListener('click', () => {
-        this.selectedDestination = 'none';
-        this.customTargetFile = null;
-        this.renderSmartExcerptRow();
-      });
-      return;
-    }
-
-    const pickBtn = row.createEl('button', {
-      cls: 'clickable-icon jian-thread-text-btn',
-      text:
-        linkedNames.length > 0
-          ? t('annotation.modal.addAnotherExcerpt')
-          : t('annotation.modal.addExcerpt'),
-      attr: { type: 'button' },
-    });
-
-    pickBtn.addEventListener('click', (ev) => {
-      const menu = new Menu();
-      menu.addItem((item) => {
-        item.setTitle(t('annotation.modal.excerptDaily')).setIcon('calendar').onClick(() => {
-          this.selectedDestination = 'daily';
-          this.customTargetFile = null;
-          this.renderSmartExcerptRow();
-        });
-      });
-      if (this.options.defaultNoteName) {
-        menu.addItem((item) => {
-          item
-            .setTitle(
-              t('annotation.modal.excerptDefault', { name: this.options.defaultNoteName! }),
-            )
-            .setIcon('file-text')
-            .onClick(() => {
-              this.selectedDestination = 'default';
-              this.customTargetFile = null;
-              this.renderSmartExcerptRow();
-            });
-        });
-      }
-      menu.addItem((item) => {
-        item.setTitle(t('annotation.modal.pickOtherNote')).setIcon('search').onClick(() => {
-          void promptForTargetNote(this.app, this.options.sourceFilePath ?? null).then((picked) => {
-            if (!picked) return;
-            this.selectedDestination = 'custom';
-            this.customTargetFile = picked;
-            this.renderSmartExcerptRow();
-          });
-        });
-      });
-      menu.showAtMouseEvent(ev);
-    });
-  }
-
   private async handleSubmit(): Promise<void> {
     if (this.submitting || !this.textareaEl) return;
     const body = this.textareaEl.value.trim();
@@ -381,11 +280,7 @@ export class AnnotationEditorModal extends Modal {
     if (this.saveBtnEl) this.saveBtnEl.disabled = true;
 
     try {
-      await this.options.onSubmit({
-        body,
-        excerptDestination: this.selectedDestination,
-        customTargetFile: this.customTargetFile,
-      });
+      await this.options.onSubmit({ body });
       this.close();
     } catch (err: unknown) {
       const reason = err instanceof Error ? err.message : String(err);

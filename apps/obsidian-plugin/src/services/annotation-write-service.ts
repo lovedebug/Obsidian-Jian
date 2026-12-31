@@ -221,7 +221,17 @@ export class AnnotationWriteService {
         source_path: params.sourceFile.path,
         source_tag: sourceTag,
       });
-      annotationFilePath = `${normDir}/${nameCheck.filename}`;
+      const baseFilename = nameCheck.filename ?? 'note.jian.md';
+      let candidate = `${normDir}/${baseFilename}`;
+      if (this.app.vault.getAbstractFileByPath(candidate)) {
+        const stem = baseFilename.replace(/\.jian\.md$/i, '');
+        let seq = 2;
+        while (this.app.vault.getAbstractFileByPath(`${normDir}/${stem} (${seq}).jian.md`)) {
+          seq += 1;
+        }
+        candidate = `${normDir}/${stem} (${seq}).jian.md`;
+      }
+      annotationFilePath = candidate;
     }
 
     const createdDirs = await this.ensureDirExists(normDir);

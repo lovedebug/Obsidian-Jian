@@ -116,6 +116,10 @@ export default class JianPlugin extends Plugin {
             view,
             target,
             () => this.refreshAnnotationViews(),
+            this.annotationPopover,
+            (p) => {
+              void this.activateAnnotationsSideView(p);
+            },
           );
         },
         onViewAnnotations: async (view, target) => {
@@ -265,6 +269,10 @@ export default class JianPlugin extends Plugin {
           view,
           explicitDomRange ? { explicitDomRange } : undefined,
           () => this.refreshAnnotationViews(),
+          this.annotationPopover,
+          (p) => {
+            void this.activateAnnotationsSideView(p);
+          },
         );
       },
     );
@@ -286,6 +294,10 @@ export default class JianPlugin extends Plugin {
           view,
           undefined,
           () => this.refreshAnnotationViews(),
+          this.annotationPopover,
+          (p) => {
+            void this.activateAnnotationsSideView(p);
+          },
         );
         return true;
       },

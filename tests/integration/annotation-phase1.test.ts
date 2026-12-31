@@ -190,7 +190,7 @@ describe('annotations phase 1 (real WASM)', () => {
     expect(ok).toEqual({
       normalized_dir: 'Jian/Annotations',
       is_protected: true,
-      filename: '深度工作--k7m2.jian.md',
+      filename: '深度工作.jian.md',
     });
 
     const movedJianFile = await validateAnnotationPathWasm({

@@ -113,13 +113,13 @@ pub fn sanitize_source_title(source_path: &str) -> String {
     }
 }
 
-/// Builds a flat annotation filename: `<sanitized_source_name>--<source_tag>.jian.md`.
+/// Builds a clean flat annotation filename: `<sanitized_source_name>.jian.md`.
 pub fn build_annotation_filename(source_path: &str, source_tag: &str) -> Result<String, PathError> {
     if !is_valid_source_tag(source_tag) {
         return Err(PathError::InvalidSourceTag(source_tag.to_string()));
     }
     let name = sanitize_source_title(source_path);
-    Ok(format!("{name}--{source_tag}.jian.md"))
+    Ok(format!("{name}.jian.md"))
 }
 
 #[cfg(test)]
@@ -159,7 +159,7 @@ mod tests {
     #[test]
     fn enforces_anti_nesting_rule() {
         assert!(is_protected_annotation_file(
-            "Annotations/深度工作--k7m2.jian.md",
+            "Annotations/深度工作.jian.md",
             "Annotations"
         ));
         assert!(is_protected_annotation_file(
@@ -167,7 +167,7 @@ mod tests {
             "Annotations"
         ));
         assert!(is_protected_annotation_file(
-            "Elsewhere/moved--k7m2.JIAN.MD",
+            "Elsewhere/moved.JIAN.MD",
             "Annotations"
         ));
         assert!(!is_protected_annotation_file(
@@ -184,15 +184,15 @@ mod tests {
     fn builds_clean_flat_filenames() {
         assert_eq!(
             build_annotation_filename("阅读/深度工作.md", "k7m2"),
-            Ok("深度工作--k7m2.jian.md".into())
+            Ok("深度工作.jian.md".into())
         );
         assert_eq!(
             build_annotation_filename("Notes/A:B*C?D.md", "k7m2"),
-            Ok("A B C D--k7m2.jian.md".into())
+            Ok("A B C D.jian.md".into())
         );
         assert_eq!(
             build_annotation_filename("...", "k7m2"),
-            Ok("note--k7m2.jian.md".into())
+            Ok("note.jian.md".into())
         );
         assert!(build_annotation_filename("Book.md", "BAD").is_err());
     }

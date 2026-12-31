@@ -6,25 +6,18 @@ import {
   AnnotationWriteService,
   applyUtf16EditsToString,
 } from './annotation-write-service';
-import {
-  Utf16Range,
-  expandCustomDateTimeTokens,
-  resolveDefaultTargetFile,
-  resolveSourceTitle,
-} from './capture-service';
-import { createNoteAtPath, currentClock, prepareDailyNote } from './daily-note-service';
+import { Utf16Range, resolveSourceTitle } from './capture-service';
 import { captureTextQuoteFromDom } from './excerpt-anchor';
 import { t } from './i18n';
 import {
-  buildJianUriWasm,
   locateQuoteInMarkdownWasm,
   planRemoveHighlightWasm,
   relocateAnnotationGroupWasm,
-  renderTemplatePreviewWasm,
   resolveAnnotationSelectionWasm,
   validateAnnotationPathWasm,
 } from './wasm-bridge';
 import { AnnotationEditorModal } from '../ui/annotation-editor-modal';
+import type { AnnotationThreadPopover } from '../ui/annotation-popover';
 import { promptRemoveHighlightChoice } from '../ui/remove-highlight-modal';
 
 export interface SelectionTargetHint {
@@ -94,6 +87,8 @@ export async function promptAddAnnotationForView(
   view: MarkdownView,
   hint: SelectionTargetHint | undefined,
   onDidMutate: () => void,
+  annotationPopover?: AnnotationThreadPopover | null,
+  onOpenSidebar?: (sourcePath: string) => void,
 ): Promise<void> {
   const file = view.file;
   if (!file) return;
@@ -128,22 +123,11 @@ export async function promptAddAnnotationForView(
     return;
   }
 
-  const defaultNote = resolveDefaultTargetFile(app, settings);
-  const usableDefault = defaultNote && defaultNote.path !== file.path ? defaultNote : null;
   const sourceTitle = resolveSourceTitle(app, file, settings.useFrontmatterTitle);
   const matchedGroup =
     resolution.action === 'reuse_existing_group' || resolution.action === 'expand_existing_group'
       ? existingGroups.find((g) => g.sid === resolution.sid) ?? null
       : null;
-  const linkedExcerptNames = matchedGroup
-    ? Array.from(
-        new Set(
-          matchedGroup.excerpts.map((ex) =>
-            ex.target_path.split('/').pop()?.replace(/\.md$/i, '') ?? ex.target_path,
-          ),
-        ),
-      )
-    : [];
 
   const existingAnnPath = index.getFilesForSource(file.path)[0]?.filePath ?? null;
 
@@ -170,131 +154,75 @@ export async function promptAddAnnotationForView(
     return;
   }
 
+  const winSel = view.containerEl.ownerDocument.defaultView?.getSelection();
+  const anchorRect =
+    hint?.explicitDomRange?.getBoundingClientRect() ??
+    (winSel && winSel.rangeCount > 0 ? winSel.getRangeAt(0).getBoundingClientRect() : null);
+
+  // If this highlight already has annotations on desktop, open the unified thread popover directly
+  if (annotationPopover && matchedGroup && matchedGroup.notes.length > 0) {
+    await annotationPopover.open({
+      sourcePath: file.path,
+      sid: matchedGroup.sid,
+      anchorRect,
+      onOpenSidebar: (p) => onOpenSidebar?.(p),
+    });
+    return;
+  }
+
+  const onOpenInNote = async (draftBody: string): Promise<void> => {
+    let openPath = existingAnnPath;
+    if (draftBody) {
+      const res = await writer.saveAnnotation({
+        sourceFile: file,
+        sourceTitle,
+        sourceMarkdown: sel.markdown,
+        selectionStartUtf16: sel.start,
+        selectionEndUtf16: sel.end,
+        noteBody: draftBody,
+        annotationDir: settings.annotationDir,
+      });
+      openPath = res.annotationFilePath;
+      onDidMutate();
+    }
+    if (openPath) {
+      await app.workspace.openLinkText(openPath, '', false);
+    }
+  };
+
+  const submitNote = async (body: string): Promise<void> => {
+    await writer.saveAnnotation({
+      sourceFile: file,
+      sourceTitle,
+      sourceMarkdown: sel.markdown,
+      selectionStartUtf16: sel.start,
+      selectionEndUtf16: sel.end,
+      noteBody: body,
+      annotationDir: settings.annotationDir,
+      editor: view.getMode() === 'source' ? view.editor : null,
+    });
+    new Notice(t('notice.annotationSaved'));
+    onDidMutate();
+  };
+
+  if (annotationPopover) {
+    annotationPopover.openForCreate({
+      sourcePath: file.path,
+      quotePreview: resolution.exact,
+      anchorRect,
+      onOpenInNote,
+      onSubmit: submitNote,
+    });
+    return;
+  }
+
   new AnnotationEditorModal(app, {
     mode: 'create',
     quotePreview: resolution.exact,
     sourceFilePath: file.path,
-    defaultNoteName: usableDefault?.basename ?? null,
-    linkedExcerptNames,
-    onOpenInNote: async (draftBody) => {
-      let openPath = existingAnnPath;
-      if (draftBody) {
-        const res = await writer.saveAnnotation({
-          sourceFile: file,
-          sourceTitle,
-          sourceMarkdown: sel.markdown,
-          selectionStartUtf16: sel.start,
-          selectionEndUtf16: sel.end,
-          noteBody: draftBody,
-          annotationDir: settings.annotationDir,
-        });
-        openPath = res.annotationFilePath;
-        onDidMutate();
-      }
-      if (openPath) {
-        await app.workspace.openLinkText(openPath, '', false);
-      }
-    },
-    onSubmit: async ({ body, excerptDestination, customTargetFile }) => {
-      let targetFile: TFile | null = null;
-      if (excerptDestination === 'daily') {
-        const daily = await prepareDailyNote(app, settings);
-        if (daily.file) {
-          targetFile = daily.file;
-        } else if (settings.autoCreateDailyNote) {
-          targetFile = await createNoteAtPath(app, daily.path, daily.initialContent);
-        } else {
-          throw new Error(t('notice.dailyNoteMissing', { path: daily.path }));
-        }
-      } else if (excerptDestination === 'default' && usableDefault) {
-        targetFile = usableDefault;
-      } else if (excerptDestination === 'custom' && customTargetFile) {
-        targetFile = customTargetFile;
-      }
-
-      const now = currentClock();
-      const alias = settings.linkAlias.trim() || t('link.locate');
-      const expandedTemplate = expandCustomDateTimeTokens(settings.excerptTemplate, now);
-      const pathNoExt = file.path.replace(/\.md$/i, '');
-      const fileLink = `[[${pathNoExt}|${sourceTitle}]]`;
-
-      let renderedTemplateCache: string | null = null;
-      const buildRendered = async (sid: string, eid: string, exact: string): Promise<string> => {
-        const uri = await buildJianUriWasm({
-          vault_name: app.vault.getName(),
-          source_path: file.path,
-          sid,
-          eid,
-          quote: {
-            type: 'TextQuoteSelector',
-            exact,
-            prefix: resolution.prefix || undefined,
-            suffix: resolution.suffix || undefined,
-          },
-        });
-        const excerptLink = `[${alias}](<${uri}>)`;
-        const sourceLink = settings.includeFileLink
-          ? `${fileLink} · ${excerptLink}`
-          : excerptLink;
-        return renderTemplatePreviewWasm(expandedTemplate, {
-          content: exact,
-          source_link: sourceLink,
-          file_link: fileLink,
-          excerpt_link: excerptLink,
-          title: sourceTitle,
-          section: '',
-          block_id: '',
-          date: now.format('YYYY-MM-DD'),
-          time: now.format('HH:mm'),
-        });
-      };
-
-      // Pre-render template if Tier 3 excerpt is requested so Vault.process callback stays synchronous
-      if (targetFile) {
-        // Reserve stable rendering using a dummy build check after sid/eid are allocated via wrapper
-        renderedTemplateCache = expandedTemplate;
-      }
-
-      let preparedExcerptText = '';
-      if (targetFile && renderedTemplateCache !== null) {
-        const { generateEid, generateSid } = await import('./annotation-id');
-        const preSid =
-          resolution.action === 'create_new_group' ? generateSid() : resolution.sid;
-        const preEid = generateEid();
-        preparedExcerptText = await buildRendered(preSid, preEid, resolution.exact);
-        await writer.saveAnnotation({
-          sourceFile: file,
-          sourceTitle,
-          sourceMarkdown: sel.markdown,
-          selectionStartUtf16: sel.start,
-          selectionEndUtf16: sel.end,
-          noteBody: body,
-          annotationDir: settings.annotationDir,
-          editor: view.getMode() === 'source' ? view.editor : null,
-          preferredSid: preSid,
-          excerptTarget: {
-            targetFile,
-            sectionHeading: settings.sectionHeading,
-            articleHeading: sourceTitle,
-            retryEid: preEid,
-            renderedExcerptBuilder: () => preparedExcerptText,
-          },
-        });
-      } else {
-        await writer.saveAnnotation({
-          sourceFile: file,
-          sourceTitle,
-          sourceMarkdown: sel.markdown,
-          selectionStartUtf16: sel.start,
-          selectionEndUtf16: sel.end,
-          noteBody: body,
-          annotationDir: settings.annotationDir,
-          editor: view.getMode() === 'source' ? view.editor : null,
-        });
-      }
-
-      new Notice(t('notice.annotationSaved'));
-      onDidMutate();
+    onOpenInNote,
+    onSubmit: async ({ body }) => {
+      await submitNote(body);
     },
   }).open();
 }

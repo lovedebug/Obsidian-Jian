@@ -17,11 +17,18 @@ export interface AnnotationPopoverOpenOptions {
   onOpenSidebar: (sourcePath: string) => void;
 }
 
+export interface AnnotationPopoverCreateOptions {
+  sourcePath: string;
+  quotePreview: string;
+  anchorRect?: DOMRect | null;
+  onOpenInNote?: (draftBody: string) => Promise<void>;
+  onSubmit: (body: string) => Promise<void>;
+}
+
 /**
  * Desktop inline annotation thread popover (Scheme A).
- * Anchors near the clicked badge/highlight, lets users read, inline-edit, delete,
- * and quick-add notes without opening the right sidebar, while offering a one-click
- * switch to the full-article sidebar whenever needed. Zero `innerHTML`.
+ * Unified entry for BOTH first-time annotation creation and reading/appending existing threads:
+ * anchors near the highlight, supports dragging, inline edit/delete, and optional `⤢` modal expand.
  */
 export class AnnotationThreadPopover {
   private containerEl: HTMLElement | null = null;
@@ -37,6 +44,157 @@ export class AnnotationThreadPopover {
 
   isOpen(): boolean {
     return this.containerEl !== null;
+  }
+
+  /** Opens the lightweight draggable popover for creating a first annotation on a selection. */
+  openForCreate(opts: AnnotationPopoverCreateOptions): void {
+    this.hide();
+    this.draggedPos = null;
+
+    const el = document.createElement('div');
+    el.className = 'jian-ann-thread-popover';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-label', t('annotation.modal.newTitle'));
+    document.body.appendChild(el);
+    this.containerEl = el;
+
+    const inner = el.createDiv({ cls: 'jian-thread-inner' });
+    const header = inner.createDiv({ cls: 'jian-thread-header' });
+    this.bindHeaderDrag(header);
+    const titleWrap = header.createDiv({ cls: 'jian-thread-title-wrap' });
+    titleWrap.createSpan({ cls: 'jian-thread-title', text: t('annotation.modal.newTitle') });
+
+    const headerActions = header.createDiv({ cls: 'jian-thread-header-actions' });
+    const expandBtn = headerActions.createEl('button', {
+      cls: 'clickable-icon jian-ann-icon-btn',
+      attr: {
+        type: 'button',
+        'aria-label': t('annotation.popover.expandEditor'),
+        title: t('annotation.popover.expandEditor'),
+      },
+    });
+    setIcon(expandBtn, 'maximize-2');
+
+    const closeBtn = headerActions.createEl('button', {
+      cls: 'clickable-icon jian-ann-icon-btn',
+      attr: {
+        type: 'button',
+        'aria-label': t('annotation.popover.close'),
+        title: t('annotation.popover.close'),
+      },
+    });
+    setIcon(closeBtn, 'x');
+    closeBtn.addEventListener('click', () => this.hide());
+
+    const bodyWrap = inner.createDiv({ cls: 'jian-thread-create-body' });
+    const textarea = bodyWrap.createEl('textarea', {
+      cls: 'jian-thread-create-textarea',
+      attr: {
+        rows: '3',
+        placeholder: t('annotation.modal.placeholder'),
+      },
+    });
+
+    let submitting = false;
+    const submitDraft = async (): Promise<void> => {
+      if (submitting) return;
+      const body = textarea.value.trim();
+      if (!body) {
+        new Notice(t('annotation.modal.placeholder'));
+        textarea.focus();
+        return;
+      }
+      submitting = true;
+      saveBtn.disabled = true;
+      try {
+        await opts.onSubmit(body);
+        this.hide();
+      } catch (err: unknown) {
+        const reason = err instanceof Error ? err.message : String(err);
+        new Notice(t('notice.captureFailed', { reason }));
+      } finally {
+        submitting = false;
+        saveBtn.disabled = false;
+      }
+    };
+
+    textarea.addEventListener('keydown', (ev) => {
+      if ((ev.metaKey || ev.ctrlKey) && ev.key === 'Enter') {
+        ev.preventDefault();
+        void submitDraft();
+        return;
+      }
+      if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'b') {
+        ev.preventDefault();
+        const s = textarea.selectionStart ?? textarea.value.length;
+        const e = textarea.selectionEnd ?? s;
+        const sel = textarea.value.slice(s, e) || 'text';
+        textarea.value = `${textarea.value.slice(0, s)}**${sel}**${textarea.value.slice(e)}`;
+        textarea.setSelectionRange(s + 2, s + 2 + sel.length);
+        return;
+      }
+      if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'i') {
+        ev.preventDefault();
+        const s = textarea.selectionStart ?? textarea.value.length;
+        const e = textarea.selectionEnd ?? s;
+        const sel = textarea.value.slice(s, e) || 'text';
+        textarea.value = `${textarea.value.slice(0, s)}*${sel}*${textarea.value.slice(e)}`;
+        textarea.setSelectionRange(s + 1, s + 1 + sel.length);
+        return;
+      }
+      if (ev.key === 'Enter' && !ev.shiftKey && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+        const pos = textarea.selectionStart ?? 0;
+        const end = textarea.selectionEnd ?? pos;
+        if (pos === end) {
+          const lineStart = textarea.value.lastIndexOf('\n', pos - 1) + 1;
+          const line = textarea.value.slice(lineStart, pos);
+          const ol = line.match(/^(\s*)(\d+)\.\s+(.*)$/);
+          const ul = line.match(/^(\s*)([-*])\s+(.*)$/);
+          const m = ol ?? ul;
+          if (m) {
+            ev.preventDefault();
+            const isEmpty = m[3].trim().length === 0;
+            const insert = isEmpty
+              ? '\n'
+              : ol
+                ? `\n${ol[1]}${Number(ol[2]) + 1}. `
+                : `\n${ul![1]}${ul![2]} `;
+            const from = isEmpty ? lineStart : pos;
+            textarea.value = textarea.value.slice(0, from) + insert + textarea.value.slice(pos);
+            textarea.setSelectionRange(from + insert.length, from + insert.length);
+          }
+        }
+      }
+    });
+
+    expandBtn.addEventListener('click', () => {
+      const draft = textarea.value;
+      this.hide();
+      new AnnotationEditorModal(this.deps.app, {
+        mode: 'create',
+        quotePreview: opts.quotePreview,
+        initialBody: draft,
+        sourceFilePath: opts.sourcePath,
+        onOpenInNote: opts.onOpenInNote,
+        onSubmit: async ({ body }) => {
+          await opts.onSubmit(body);
+        },
+      }).open();
+    });
+
+    const footer = inner.createDiv({ cls: 'jian-thread-create-footer' });
+    const saveBtn = footer.createEl('button', {
+      cls: 'mod-cta jian-ann-btn-sm',
+      text: t('annotation.modal.save'),
+      attr: { type: 'button' },
+    });
+    saveBtn.addEventListener('click', () => {
+      void submitDraft();
+    });
+
+    this.position(opts.anchorRect ?? null);
+    this.attachGlobalListeners();
+    window.setTimeout(() => textarea.focus(), 20);
   }
 
   async open(opts: AnnotationPopoverOpenOptions): Promise<void> {

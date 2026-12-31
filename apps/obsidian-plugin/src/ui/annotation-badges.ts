@@ -31,7 +31,11 @@ export function createReadingAnnotationPostProcessor(
 ): MarkdownPostProcessor {
   return (el, ctx) => {
     const sourcePath = ctx.sourcePath;
-    if (!sourcePath || sourcePath.toLowerCase().endsWith('.jian.md')) return;
+    if (!sourcePath) return;
+    if (sourcePath.toLowerCase().endsWith('.jian.md')) {
+      el.closest('.markdown-preview-view')?.classList.add('jian-annotation-doc');
+      return;
+    }
 
     // 1. Source note: annotate `<mark>` elements matching indexed SelectionGroups
     const doc = index.getBySourcePath(sourcePath);
@@ -104,12 +108,15 @@ export function refreshEditorAnnotationBadges(
 ): void {
   if (!view || !view.file || view.getMode() !== 'source') return;
 
+  const isAnnotationDoc = view.file.path.toLowerCase().endsWith('.jian.md');
+  view.containerEl.classList.toggle('jian-annotation-doc', isAnnotationDoc);
+
   const scroller = view.containerEl.querySelector<HTMLElement>('.cm-scroller');
   const contentRoot = view.containerEl.querySelector<HTMLElement>('.cm-content');
   if (!scroller || !contentRoot) return;
 
   // Never render annotation badges inside Jian's own `*.jian.md` annotation documents
-  if (view.file.path.toLowerCase().endsWith('.jian.md')) {
+  if (isAnnotationDoc) {
     scroller.querySelector<HTMLElement>(':scope > .jian-ann-overlay')?.replaceChildren();
     return;
   }
