@@ -69,7 +69,7 @@ export interface DeleteMutationResult {
 }
 
 /**
- * Coordinates 1/2/3-file tiered sequential writes for Jian annotations (ADR-0005/0006/0007).
+ * Coordinates 1/2/3-file tiered sequential writes for Jian annotations (ADR-0009/0010/0013).
  * Uses pre-warmed sync WASM inside `Vault.process` callbacks to merge against the latest
  * on-disk text without overwriting concurrent edits, and suppresses self-write reload loops.
  */
@@ -110,7 +110,7 @@ export class AnnotationWriteService {
 
     await ensureWasmReady();
 
-    // 1. Validate annotation directory & enforce hard anti-nesting rules (ADR-0006/0007)
+    // 1. Validate annotation directory & enforce hard anti-nesting rules (ADR-0009/0010)
     const dirCheck = await validateAnnotationPathWasm({
       annotation_dir: params.annotationDir,
       file_path: params.sourceFile.path,
@@ -376,7 +376,7 @@ export class AnnotationWriteService {
 
   /**
    * Deletes an annotation note.
-   * Per ADR-0007: if the group has no remaining notes AND no linked excerpts, removes the empty
+   * Per ADR-0004: if the group has no remaining notes AND no linked excerpts, removes the empty
    * group; if the document has no remaining groups, trashes the file via `FileManager.trashFile`.
    */
   async deleteNote(

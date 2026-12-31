@@ -55,7 +55,7 @@ async function renderAnnotationCards(opts: RenderOptions): Promise<void> {
   const files = deps.index.getFilesForSource(sourcePath);
   const doc = deps.index.getBySourcePath(sourcePath);
 
-  // Dual-file conflict merge banner (ADR-0006, AC-24)
+  // Dual-file conflict merge banner (ADR-0012, AC-24)
   if (files.length > 1) {
     const banner = container.createDiv({ cls: 'jian-ann-banner jian-ann-banner-warn' });
     banner.createSpan({
@@ -152,7 +152,7 @@ async function renderGroupCard(params: {
   const quoteEl = card.createEl('blockquote', { cls: 'jian-ann-group-quote' });
   quoteEl.setText(group.exact);
 
-  // Orphaned badge + Archive/Delete actions (ADR-0007)
+  // Orphaned badge + Archive/Delete actions (ADR-0004)
   if (group.orphaned || relocation?.status === 'unmatched') {
     const statusRow = card.createDiv({ cls: 'jian-ann-banner jian-ann-banner-muted' });
     statusRow.createSpan({
@@ -161,7 +161,7 @@ async function renderGroupCard(params: {
     });
   }
 
-  // Rewrite diff banner (ADR-0003: per-item one-click snapshot update)
+  // Rewrite diff banner (ADR-0006: per-item one-click snapshot update)
   if (relocation?.status === 'rewritten_in_highlight' && primaryAnnFile) {
     const diffBanner = card.createDiv({ cls: 'jian-ann-banner jian-ann-banner-info' });
     const diffText = diffBanner.createDiv({ cls: 'jian-ann-diff-text' });

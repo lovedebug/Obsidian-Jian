@@ -228,7 +228,7 @@ export async function promptAddAnnotationForView(
 }
 
 /**
- * Removes `==...==` highlight markers at the active selection/highlight with ADR-0007
+ * Removes `==...==` highlight markers at the active selection/highlight with ADR-0004
  * 3-option safety confirmation whenever annotations or excerpts are linked (AC-12).
  */
 export async function removeHighlightForView(

@@ -1,6 +1,6 @@
 # Jian（笺）批注调研
 
-基线 `e932974`，见 [manifest](../../manifest.json)、[PRD](../PRD.md)、[UX](../UX.md)、[架构](../ARCHITECTURE.md) 和 [ADR 索引](../adr/README.md)。查到的：V1 摘录写高亮，V2 才规划变动跟踪。批注要求源文件字节不变，包含不插入高亮、块 ID 或隐藏标记。本文只做静态调查，未运行第三方代码、插件或同步实验。
+基线 `e932974`，见 [manifest](../../manifest.json)、[PRD](../PRD.md)、[UX](../UX.md)、[架构](../ARCHITECTURE.md) 和 [ADR 索引](../decisions/README.md)。查到的：V1 摘录写高亮，V2 才规划变动跟踪。批注要求源文件字节不变，包含不插入高亮、块 ID 或隐藏标记。本文只做静态调查，未运行第三方代码、插件或同步实验。
 
 ## 五种实现
 

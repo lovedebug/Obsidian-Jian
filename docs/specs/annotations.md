@@ -1,12 +1,12 @@
 # 批注与多处摘录
 
 - Status: Implemented（2026-12-30 · lovedebug 批准并完成第 1–3 期实施：[第 1 期](annotations-phase1.md) Implemented · [第 2 期](annotations-phase2.md) Implemented · 第 3 期 Implemented）
-- 依据：[调研](../research/annotations.md)、[实验](../research/annotations-experiments.md)、[实现复核](../research/annotation-adr-review.md)、[ADR 0002–0007](../adr/README.md)、[崩溃恢复讨论 Issue](../issues/annotation-crash-recovery-log.md)。
+- 依据：[调研](../research/annotations.md)、[实验](../research/annotations-experiments.md)、[实现复核](../research/annotation-adr-review.md)、[ADR 0003–0013](../decisions/README.md)、[崩溃恢复讨论 Issue](../issues/annotation-crash-recovery-log.md)。
 - 已确认方向：
-  1. **存储与命名（[ADR-0006](../adr/0006-annotation-storage.md)）**：每篇有批注的原文对应一份独立 Markdown；**禁止使用 `.` 开头的隐藏目录**，默认按需创建库根可见目录 `Annotations/`（高级设置可改为库内其他可见目录并自动迁移）；单层扁平命名为 `<清洗后的源笔记名>--<4位base36>.jian.md`；执行防套娃与协议头识别两条硬规则；首版纯内存索引（500/5000 条实测若慢再在 V2 加持久化缓存，见 [PRD](../PRD.md)）；离线双 `.jian.md` 读时聚合展示 + 一键合并。
-  2. **双向关联载体（[ADR-0002](../adr/0002-plugin-identity.md)、[ADR-0006](../adr/0006-annotation-storage.md)）**：批注文件内持久化选段与已关联摘录反向表（`eid`、目标笔记路径、快照线索），同时在 `obsidian://jian` 协议链接中写入标准参数 `sid`（选段 ID）、`eid`（摘录 ID）与 `note`（批注 ID），不占摘录段末 `^block-id` 槽位。ID 采用组合一：`source_tag` 为 4 位小写 base36（如 `k7m2`），`sid`/`eid`/`note.id` 为 `<s|e|n>-YYMMDD-<5位base36>`（如 `s-261230-k7m2a`），兼顾可读日期、零正则校验性能与离线多端无碰撞。
-  3. **生命周期与边界（[ADR-0007](../adr/0007-annotation-lifecycle.md)、[ADR-0004](../adr/0004-excerpt-dedup.md)、[ADR-0005](../adr/0005-write-consistency.md)）**：允许只高亮；批注可独立保存，摘录可选；未高亮选段保存批注时自动写入原生 `==` 高亮，已有高亮不重复包裹；同一处允许多条独立批注（支持多段落、列表、代码块及创建/更新时间），原文与所有已关联摘录处动态展示并共享同一组批注；通过 Jian 取消高亮有关联时提供三选项；删空选段按是否仍有关联摘录决定保留壳或自动清理（空文件移入回收站）；部分越界高亮自动扩展合并，跨不同已有批注 `sid` 时拒绝并提示；V1 历史旧摘录不主动全库扫描，打开时按需提示绑定；首版采用三级顺序写入（批注先落盘）+ `Vault.process` 回调内合并，不引入独立持久化操作日志。
-  4. **展示与交互**：原文与摘录处采用**样式 A 上标微型角标（Badge）**（编辑视图挂在 `.cm-scroller > .jian-ann-overlay` 独立浮层、不侵入 `.cm-content` 且零外部依赖，阅读视图由后处理器注入），桌面点击打开右侧批注侧边栏、手机点击弹出底部 Sheet/Modal；新增/编辑统一使用轻量 **Modal 编辑器**；高亮浮层扩展为**紧凑 3 行**（第 3 行为「添加批注」/「批注 (N)」+ 右侧「取消高亮」小图标，`N > 0` 时直接打开历史批注视图）；原文改写提示采用卡片顶部**逐条一键更新快照**。
+  1. **存储、命名与索引（[ADR-0009](../decisions/0009-store-annotations-in-visible-vault-folder.md)、[ADR-0010](../decisions/0010-group-annotations-into-flat-per-source-files.md)、[ADR-0011](../decisions/0011-encode-annotation-metadata-in-markdown-uris.md)、[ADR-0012](../decisions/0012-keep-runtime-index-purely-derived-in-memory.md)）**：每篇有批注的原文对应一份独立 Markdown；**禁止使用 `.` 开头的隐藏目录**，默认按需创建库根可见目录 `Annotations/`（高级设置可改为库内其他可见目录并自动迁移）；单层扁平命名为 `<清洗后的源笔记名>--<4位base36>.jian.md`；执行防套娃与协议头识别两条硬规则；首版纯内存索引（500/5000 条实测若慢再在 V2 加持久化缓存，见 [PRD](../PRD.md)）；离线双 `.jian.md` 读时聚合展示 + 一键合并。
+  2. **双向关联载体（[ADR-0007](../decisions/0007-link-files-bidirectionally-via-protocol-uri.md)）**：批注文件内持久化选段与已关联摘录反向表（`eid`、目标笔记路径、快照线索），同时在 `obsidian://jian` 协议链接中写入标准参数 `sid`（选段 ID）、`eid`（摘录 ID）与 `note`（批注 ID），不占摘录段末 `^block-id` 槽位。ID 采用组合一：`source_tag` 为 4 位小写 base36（如 `k7m2`），`sid`/`eid`/`note.id` 为 `<s|e|n>-YYMMDD-<5位base36>`（如 `s-261230-k7m2a`），兼顾可读日期、零正则校验性能与离线多端无碰撞。
+  3. **生命周期与边界（[ADR-0003](../decisions/0003-decouple-selection-excerpt-annotation-ids.md)、[ADR-0004](../decisions/0004-preserve-annotations-on-unlink.md)、[ADR-0005](../decisions/0005-anchor-sources-with-text-quotes.md)、[ADR-0006](../decisions/0006-isolate-excerpt-snapshots-from-source-edits.md)、[ADR-0008](../decisions/0008-deduplicate-excerpts-by-selection-per-section.md)、[ADR-0013](../decisions/0013-order-multi-file-writes-with-callback-merge.md)）**：允许只高亮；批注可独立保存，摘录可选；未高亮选段保存批注时自动写入原生 `==` 高亮，已有高亮不重复包裹；同一处允许多条独立批注（支持多段落、列表、代码块及创建/更新时间），原文与所有已关联摘录处动态展示并共享同一组批注；通过 Jian 取消高亮有关联时提供三选项；删空选段按是否仍有关联摘录决定保留壳或自动清理（空文件移入回收站）；部分越界高亮自动扩展合并，跨不同已有批注 `sid` 时拒绝并提示；V1 历史旧摘录不主动全库扫描，打开时按需提示绑定；首版采用三级顺序写入（批注先落盘）+ `Vault.process` 回调内合并，不引入独立持久化操作日志。
+  4. **展示与交互**：原文与摘录处采用**样式 A 上标微型角标（Badge）**（编辑视图挂在 `.cm-scroller > .jian-ann-overlay` 独立浮层、不侵入 `.cm-content` 且零外部依赖，阅读视图由后处理器注入，`*.jian.md` 自身跳过角标渲染），桌面点击弹出就地批注气泡（可一键展开侧边栏总览）、手机点击弹出底部 Sheet/Modal；新增/编辑统一使用轻量 **Modal 编辑器**；原文改写提示采用卡片顶部**逐条一键更新快照**。
 
 ## 用户目标与边界
 
@@ -23,9 +23,9 @@
 
 示例仅说明关系。来源 `阅读/深度工作.md`（批注文件 `Annotations/深度工作--k7m2.jian.md`）的选段 `s-261230-k7m2a` 在日记 `E1` 和书评 `E2` 各有一份快照，想法 `A1`、`A2` 都指向该选段。删除 `E1` 后 `E2` 仍能访问 `A1`、`A2`。复制 `E2` 会产生相同 `eid` 出现在两处位置，重建时结合目标路径隔离副本、报告冲突并保留两份文本。当用户启用 `block-id` 模式或自定义模板省略协议链接时，由批注文件内的反向摘录表兜底维持关联；当协议链接存在时，离线改名目标笔记后打开该笔记即可凭 `eid` 与 `sid` 自动修复反向路径。
 
-### `*.jian.md` 文件格式与易读性设计
+### `*.jian.md` 文件格式与易读性设计（Scheme A：Callout + `######` 时间戳标题）
 
-为避免 Obsidian 编辑视图下裸露 `<!-- jian:... -->` HTML 注释噪点，同时兼顾**停用插件后的直接可读性**与**解析零歧义**（支持多段落、列表、代码块且避免转义冲突），采用「零注释 `obsidian://jian` URI 元数据 + 有序列表」格式（同时保留对早期 `<!-- jian:... -->` 注释文件的只读向后兼容）：
+为遵循零 HTML 注释 URI 元数据载体决策（[ADR-0011](../decisions/0011-encode-annotation-metadata-in-markdown-uris.md)），同时兼顾**停用插件后的原生卡片阅读体验**与**解析零歧义**（顶层正文无需额外缩进即可直接书写多段落、嵌套列表与围栏代码块），统一采用单一的「`> [!quote]` Callout 选段卡片 + 顶层 `######` 时间戳标题」格式：
 
 ~~~markdown
 ---
@@ -34,32 +34,33 @@ source_path: 阅读/深度工作.md
 source_tag: k7m2
 ---
 
-## [s-261230-k7m2a](<obsidian://jian?file=%E9%98%85%E8%AF%BB%2F%E6%B7%B1%E5%BA%A6%E5%B7%A5%E4%BD%9C.md&sid=s-261230-k7m2a&quote=...>)
+> [!quote] [↗](<obsidian://jian?file=%E9%98%85%E8%AF%BB%2F%E6%B7%B1%E5%BA%A6%E5%B7%A5%E4%BD%9C.md&quote=...&sid=s-261230-k7m2a>)
 > 深度工作需要刻意练习
 
-1. 每天尝试两小时不被打断的深度工作。 · [2026-12-30 10:15](<obsidian://jian?note=n-261230-3q8vn&file=%E9%98%85%E8%AF%BB%2F%E6%B7%B1%E5%BA%A6%E5%B7%A5%E4%BD%9C.md&sid=s-261230-k7m2a&c=2026-12-30T10%3A15%3A00%2B08%3A00&u=2026-12-30T10%3A20%3A00%2B08%3A00>)
+###### [2026-12-30 10:15](<obsidian://jian?note=n-261230-3q8vn&file=%E9%98%85%E8%AF%BB%2F%E6%B7%B1%E5%BA%A6%E5%B7%A5%E4%BD%9C.md&sid=s-261230-k7m2a&c=2026-12-30T10%3A15%3A00%2B08%3A00&u=2026-12-30T10%3A20%3A00%2B08%3A00>)
 
-   - 上午 9:00–11:00 关闭消息通知
-   - 用计时器记录有效时长
+每天尝试两小时不被打断的深度工作。
 
-   ```ts
-   const focusHours = 2;
-   ```
+- 上午 9:00–11:00 关闭消息通知
+- 用计时器记录有效时长
+
+```ts
+const focusHours = 2;
+```
 ~~~
 
 - **零注释可读性与交互**：
-  - 省略多余的 `# [[...]]` 大标题与 `> — [↗ 定位原文]` 行；选段级定位链接与元数据直接挂在 `## [sid](<obsidian://jian?...>)` 标题上（同时只读向下兼容早期的 `> — [↗ 定位原文]` 行与 `<!-- jian:... -->` 注释文件）。
-  - 新建选段按原文中的位置顺序插入对应 `##` 位置（已有选段追加批注保持原地不动）。
-  - 所有机器元数据（`prefix`、`suffix`、`excerpts`、`orphaned`、`archived`、`note`、`created`/`updated`）全部编码在两个标准 `obsidian://jian` 链接的查询参数中，Live Preview 与 Reading View 下只显示干净的标题与 `[YYYY-MM-DD HH:MM]`。
-  - 点击 `## sid` 跳转并定位原文高亮；点击 `[YYYY-MM-DD HH:MM]` 跳转定位原文高亮**并自动打开该选段的批注气泡**（旧文件若日期链接不含 `file`/`sid`，通过内存索引按 `noteId` 自动反查补齐）。
-- **解析与防误改保护**：Rust 解析器线性单遍扫描，支持缩进续行的多段落、嵌套列表与围栏代码块（`` ``` `` / `~~~`）。若用户手改 `*.jian.md` 破坏了定位链接或时间戳链接，插件通过 `Vault.on('modify')` 弹出温和 `Notice` 提醒保留链接并建议 `Ctrl/Cmd+Z` 撤销（按文件 5 秒防抖，绝不自动覆盖用户内容）。
+  - 每个选段以原生 Obsidian Callout `> [!quote] [↗](<obsidian://jian?...>)` 呈现原句引用卡片，右侧紧凑 `↗` 图标承载选段级定位链接与全部选段元数据（`sid`、`quote` 含 `prefix`/`suffix`、`excerpts` 反向表、`orphaned`、`archived`）。
+  - 每条批注以顶层 `###### [YYYY-MM-DD HH:MM](<obsidian://jian?note=...&file=...&sid=...&c=...&u=...>)` 标题起始，随后直接书写标准顶层 Markdown 正文（无需列表续行缩进）。
+  - 新建选段按原文中的位置顺序插入对应 Callout 位置（已有选段追加批注保持原地不动）。
+  - 点击选段 `↗` 跳转并定位原文高亮；点击批注 `[YYYY-MM-DD HH:MM]` 跳转定位原文高亮**并自动打开该选段的批注气泡**。
+- **解析与防误改保护**：Rust 解析器（[`format.rs`](../../crates/jian-core/src/annotation/format.rs)）线性单遍扫描并追踪围栏代码块（`` ``` `` / `~~~`），防止代码块内的伪标题或引用行被误切分。若用户手改 `*.jian.md` 破坏了定位链接或时间戳链接，插件通过 `Vault.on('modify')` 弹出温和 `Notice` 提醒保留链接并建议 `Ctrl/Cmd+Z` 撤销（按文件 5 秒防抖，绝不自动覆盖用户内容）。
 
-对应默认摘录协议链接示意（可见渲染仍为 `[定位原文]`，仅在 URI 参数中携带 `sid` 与 `eid`）：
+对应默认摘录协议链接示意（可见渲染为紧凑 `[↗]`，仅在 URI 参数中携带 `sid` 与 `eid`）：
 
 ~~~markdown
-- 深度工作需要刻意练习
-
-  Source: [[阅读/深度工作|深度工作]] · [定位原文](<obsidian://jian?vault=Notes&sid=s-261230-k7m2a&eid=e-261230-9c210&file=%E9%98%85%E8%AF%BB%2F%E6%B7%B1%E5%BA%A6%E5%B7%A5%E4%BD%9C.md&quote=...>)
+> 深度工作需要刻意练习
+> — [[阅读/深度工作|深度工作]] [↗](<obsidian://jian?vault=Notes&file=%E9%98%85%E8%AF%BB%2F%E6%B7%B1%E5%BA%A6%E5%B7%A5%E4%BD%9C.md&quote=...&sid=s-261230-k7m2a&eid=e-261230-9c210>)
 ~~~
 
 ## 交互与界面设计（桌面端 + 移动端）
@@ -101,7 +102,7 @@ source_tag: k7m2
 
 高级设置 → 批注存储目录。默认库根可见目录 `Annotations/`，可选择库内其他可见路径（**拒绝任何 `.` 开头的隐藏目录段及库外路径**）。提示文案：“批注以单层 `*.jian.md` Markdown 保存在该可见目录中，Obsidian Sync、iCloud 与 Git 均可直接同步。若不希望批注文件出现在全局搜索或关系图谱，可在 Obsidian‘设置 → 文件与链接 → 排除文件’中添加该目录（不影响同步）。” 本机保存新目录时自动迁移已有批注。
 
-- AC-18：默认目录为 `Annotations/`。安装、启动、浏览、仅高亮、仅摘录、打开编辑器后取消或空内容均不建目录。首次确认保存有效想法时，目录不存在才创建，并在单层目录下写入 `<源笔记名>--<6位短标识>.jian.md`。同名普通文件冲突时保留输入并报告错误，禁止覆盖。在 `Annotations/` 内或任意 `*.jian.md` 上触发高亮、摘录、批注，或将其选为目标笔记，均被硬规则拦截。
+- AC-18：默认目录为 `Annotations/`。安装、启动、浏览、仅高亮、仅摘录、打开编辑器后取消或空内容均不建目录。首次确认保存有效想法时，目录不存在才创建，并在单层目录下写入 `<源笔记名>--<4位base36>.jian.md`。同名普通文件冲突时保留输入并报告错误，禁止覆盖。在 `Annotations/` 内或任意 `*.jian.md` 上触发高亮、摘录、批注，或将其选为目标笔记，均被硬规则拦截。
 - AC-19：首次写入失败，仅在确认本次新建且仍为空时回收目录，严禁递归删除或移除用户已有目录。验证并发首次保存不会误删另一条记录。
 - AC-20：验证标准 `Vault` API（`Vault.process`、`Vault.on('modify' | 'rename' | 'delete')`）与 `FileManager.trashFile` 在默认 `Annotations/` 及自定义可见目录下的完整读写、监听、回收站保护与停用插件后的双端可见可读性。验证 `.jian.md` 后缀不会导致源笔记的最短路径双链 `[[源笔记名]]` 产生同名碰撞。
 - AC-21：在设置中输入 `.annotations`、`Notes/.hidden`、库外路径 `../outside` 均被拒绝并保留原设置。在空库中选择合法自定义可见目录（如 `Jian/Annotations`），保存设置和重启均不预建目录；首次保存有效批注只写入所选路径，不创建默认 `Annotations/`。
@@ -109,13 +110,13 @@ source_tag: k7m2
 - AC-23：模拟同名异文、源文件并发修改、空间不足和重启。切换前失败继续使用旧目录，提示具体冲突，不覆盖目标。记录迁移进度，重试复核已复制文件，避免重复。清理中断时保持新目录生效并提示残留。
 - AC-24：模拟另一台设备先收到新目录设置、后收到批注文件（库内旧目录文件仍在或新目录尚在传输）。不得自动删除旧目录正文，保留可读并提示等待同步或合并。两端同一批注内容不同则保留双方版本并提示处理。
 - AC-25：同一库的桌面端和移动端共享仓库级可见目录设置。分别验证设置先到和文件先到。两者齐备且无冲突后，接收端直接使用共享路径并重建本地索引，不重复迁移。验证另一仓库的设置不受影响。
-- AC-26：验证 `1C` 双向关联恢复：① 手改摘录 `E2` 文字并将摘录笔记离线改名后，删本地索引重建，打开改名后的摘录笔记可凭协议链接中的 `sid`、`eid` 精确显示批注并修复反向路径；② 在 `block-id` 模式或省略协议链接的自定义模板下创建摘录并批注，删本地索引重建后仍可由批注文件反向表恢复关联；③ 点击带 `sid` 的 `[定位原文]` 优先按选段身份定位，不误跳同篇另一处相同句子。
+- AC-26：验证 `1C` 双向关联恢复：① 手改摘录 `E2` 文字并将摘录笔记离线改名后，删本地索引重建，打开改名后的摘录笔记可凭协议链接中的 `sid`、`eid` 精确显示批注并修复反向路径；② 在 `block-id` 模式或省略协议链接的自定义模板下创建摘录并批注，删本地索引重建后仍可由批注文件反向表恢复关联；③ 点击带 `sid` 的 `[↗]` / `[定位原文]` 优先按选段身份定位，不误跳同篇另一处相同句子。
 
 ## 分层与恢复
 
 Rust 解析有版本的 `*.jian.md` 记录、协议 URI 参数（`sid`/`eid`/`note`）并计算匹配候选、改写差异、冲突及最小编辑计划。WASM 传递 JSON，明确 UTF-16 范围以及缺失、歧义、格式错误。宿主通过阅读后处理和零依赖 `.cm-scroller > .jian-ann-overlay` 独立浮层显示角标，按视图销毁清理。API 起始版本与未知项见调研表，按 manifest 的 1.13.0 验证。禁止依赖桌面文件系统 API，统一使用 `Vault` 与 `FileManager`，校验库内可见路径，用户文本不得作为未处理 HTML 执行。
 
-写入与恢复按文件数分三级（见 [ADR-0005](../adr/0005-write-consistency.md)）：① 已高亮选区仅批注为单文件 `Vault.process`；② 未高亮选区仅批注先写批注文件再写源高亮；③ 同时摘录时核对最新正文（利用已预热的同步 WASM 在 `Vault.process` 回调内计算合并）并按操作 ID / `eid` 幂等重试。监听 `Vault` 的修改、改名和删除事件，重读前识别自身写入，避免刷新循环。无法恢复同步服务已经覆盖且无历史的内容。
+写入与恢复按文件数分三级（见 [ADR-0013](../decisions/0013-order-multi-file-writes-with-callback-merge.md)）：① 已高亮选区仅批注为单文件 `Vault.process`；② 未高亮选区仅批注先写批注文件再写源高亮；③ 同时摘录时核对最新正文（利用已预热的同步 WASM 在 `Vault.process` 回调内计算合并）并按操作 ID / `eid` 幂等重试。监听 `Vault` 的修改、改名和删除事件，重读前识别自身写入，避免刷新循环。无法恢复同步服务已经覆盖且无历史的内容。
 
 ## 验收计划
 
@@ -146,7 +147,7 @@ Rust 解析有版本的 `*.jian.md` 记录、协议 URI 参数（`sid`/`eid`/`no
 
 ## 分期与实现门槛
 
-1. **第 1 期（格式往返与内存索引 · 已完成）**：在 `jian-core` 实现 `*.jian.md` 零注释 URI 元数据 + 有序列表往返解析（只读兼容早期注释格式）、`obsidian://jian` 的 `sid`/`eid`/`note` 编解码、双 `.jian.md` 读时聚合与一键合并、重复 `eid` 隔离。
+1. **第 1 期（格式往返与内存索引 · 已完成）**：在 `jian-core` 实现 `*.jian.md` 零注释 Callout + `######` 时间戳标题格式往返解析、`obsidian://jian` 的 `sid`/`eid`/`note` 编解码、双 `.jian.md` 读时聚合与一键合并、重复 `eid` 隔离。
 2. **第 2 期（定位、选段去重与三级写入 · 已完成）**：实现严格重定位（含边界空白跳过与改写识别）、`source_path + sid` 单条摘录去重、三级顺序写入 + `Vault.process` 回调内局部合并、部分重叠选区处理、空选段/空文件自动清理与 V1 旧摘录按需关联。
-3. **第 3 期（双视图 UI、目录迁移与实测 · 已完成）**：落实样式 A 上标微角标（编辑视图 `.cm-scroller > .jian-ann-overlay` + 阅读视图后处理器）、桌面侧边栏 / 手机底部 Sheet、统一 Modal 编辑器、紧凑 3 行浮层（`N > 0` 打开历史视图）、取消高亮三选项、逐条一键更新快照、手改破坏链接温和提示、日期链接跳转并打开批注面板、目录迁移与 500/5000 条内存索引实测。
+3. **第 3 期（双视图 UI、目录迁移与实测 · 已完成）**：落实样式 A 上标微角标（编辑视图 `.cm-scroller > .jian-ann-overlay` + 阅读视图后处理器，`*.jian.md` 自身跳过渲染）、桌面就地气泡 / 全文侧边栏 / 手机底部 Sheet、统一 Modal 编辑器、取消高亮三选项、逐条一键更新快照、手改破坏链接温和提示、时间戳链接跳转并打开批注气泡、目录迁移与 500/5000 条内存索引实测。
 4. **第 4 期（发布前验证 · 待人工真机回归）**：验证移动端真机交互（AC-07）、自定义模板兼容、离线改名自愈与多端同步演练。回退时停止新写入，保留 Markdown，不靠删除用户文件回退。

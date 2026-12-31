@@ -1,11 +1,11 @@
 # 原文定位
 
-- Status: Implemented（现行路径） · 快照更新与误挂防护仍为 Draft
-- [定位决策](../adr/0003-source-anchoring.md) · [实验](../research/annotations-experiments.md)
+- Status: Implemented
+- [原文锚定](../decisions/0005-anchor-sources-with-text-quotes.md) · [快照隔离](../decisions/0006-isolate-excerpt-snapshots-from-source-edits.md) · [双向关联](../decisions/0007-link-files-bidirectionally-via-protocol-uri.md) · [实验](../research/annotations-experiments.md)
 
 ## 现行路径
 
-[协议处理](../../apps/obsidian-plugin/src/services/protocol-service.ts) 先按路径找文件。阅读视图在 [DOM 可见文本](../../apps/obsidian-plugin/src/services/excerpt-anchor.ts) 上定位，编辑视图用 [Rust 投影](../../crates/jian-core/src/anchor/mod.rs) 换算 UTF-16 范围。对归一化引文查候选，重复时用前后文区分。标题回退只表示附近位置。
+[协议处理](../../apps/obsidian-plugin/src/services/protocol-service.ts) 先按路径找文件（携带 `sid` 时优先结合批注索引上下文定位）。阅读视图在 [DOM 可见文本](../../apps/obsidian-plugin/src/services/excerpt-anchor.ts) 上定位，编辑视图用 [Rust 投影](../../crates/jian-core/src/anchor/mod.rs) 换算 UTF-16 范围。对归一化引文查候选，重复时用前后文区分。标题回退只表示附近位置。
 
 |条件|检查点|
 |---|---|
@@ -14,9 +14,9 @@
 |重复引文且上下文相同|不得把任意第一处当作可靠命中|
 |找不到来源|提示文件缺失，不改写链接或原文|
 
-## 草案
+## 严格重定位与快照保护
 
-实验发现删除第一处“同意”后，另一处会作为唯一命中。自动关联前需验证上下文冲突，未确认时保留原句和快照并提供重绑。更新定位不授权覆盖摘录。新行为与实测范围见[批注 AC-03、04](annotations.md)。
+针对删除同篇两处“同意”中第一处后剩余同文可能被误判唯一命中的问题，[`relocate.rs`](../../crates/jian-core/src/annotation/relocate.rs) 在单候选命中时校验原 `prefix`/`suffix` 上下文冲突，冲突时拒绝自动挂载；原处高亮块微改时提示差异并由用户主动选择更新快照，绝不静默覆盖手改摘录。验收范围见 [批注 AC-03、04](annotations.md) 与 [第 2 期规格](annotations-phase2.md)。
 
 ## 两种来源链接的兼容性
 

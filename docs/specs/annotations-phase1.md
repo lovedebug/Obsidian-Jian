@@ -2,7 +2,7 @@
 
 - Status: Implemented（2026-12-30 · 已通过 Rust 29 项单元测试、Vitest 17 项集成测试、typecheck、lint 与 WASM 构建）
 - 更新日期：2026-12-30 · 目标阶段：批注第 1 期（基础数据层，不改动现有用户可见行为）
-- 关联文档：[总规格](annotations.md)（Approved）· [ADR-0001](../adr/0001-rust-core-inlined-wasm.md) · [ADR-0002](../adr/0002-plugin-identity.md) · [ADR-0006](../adr/0006-annotation-storage.md) · [ADR-0007](../adr/0007-annotation-lifecycle.md)
+- 关联文档：[总规格](annotations.md)（Implemented）· [ADR-0001](../decisions/0001-isolate-pure-logic-in-rust-core.md) · [ADR-0003](../decisions/0003-decouple-selection-excerpt-annotation-ids.md) · [ADR-0007](../decisions/0007-link-files-bidirectionally-via-protocol-uri.md) · [ADR-0009](../decisions/0009-store-annotations-in-visible-vault-folder.md) · [ADR-0010](../decisions/0010-group-annotations-into-flat-per-source-files.md) · [ADR-0011](../decisions/0011-encode-annotation-metadata-in-markdown-uris.md) · [ADR-0012](../decisions/0012-keep-runtime-index-purely-derived-in-memory.md)
 
 ---
 
@@ -10,19 +10,19 @@
 
 ### 本期目标（Phase 1）
 1. **零新增外部依赖**在 `crates/jian-core` 内落地批注核心纯 Rust 模块：
-   - `*.jian.md` 人类可读 Markdown + 隐藏 JSON 注释的**无损解析与序列化**（支持多段落、列表、围栏代码块与 `created`/`updated` 时间戳）。
+   - `*.jian.md` 人类可读 Markdown 的**无损解析与序列化**（现行定稿为 Scheme A `> [!quote]` Callout + `######` 时间戳标题格式，支持多段落、列表、围栏代码块与 `created`/`updated` 时间戳）。
    - `obsidian://jian` 协议链接的 `sid`/`eid` 参数编解码（100% 向后兼容既有 `file`/`vault`/`section`/`quote`）。
-   - 批注目录路径校验（拒绝 `.` 开头隐藏目录段与库外路径）、防套娃硬规则与单层扁平文件名构造（`<清洗后源笔记名>--<6位短标识>.jian.md`）。
+   - 批注目录路径校验（拒绝 `.` 开头隐藏目录段与库外路径）、防套娃硬规则与单层扁平文件名构造（`<清洗后源笔记名>--<4位base36>.jian.md`）。
    - 同源多份 `*.jian.md` 的读时聚合与一键合并算法，以及跨目标路径重复 `eid` 的检测与隔离。
 2. 在 `bindings/jian-wasm` 暴露对应 JSON FFI，并在 `apps/obsidian-plugin` 中补齐：
    - `wasm-bridge.ts` 类型封装与 `crypto.getRandomValues` 高熵 ID 生成器。
-   - 纯内存 `AnnotationIndex` 服务（支持从 `Vault` 扫描当前批注目录重建、增量更新单文件、按 `source_path` / `sid` / `eid` 查询，**暂不接入 UI 装饰或修改现有捕获流程**）。
+   - 纯内存 `AnnotationIndex` 服务（支持从 `Vault` 扫描当前批注目录重建、增量更新单文件、按 `source_path` / `sid` / `eid` 查询，**第 1 期暂不接入 UI 装饰**）。
 3. 用全新测试文件验证 `AC-05`、`AC-18`、`AC-20`（纯逻辑部分）、`AC-21`（路径校验）、`AC-26`（`sid`/`eid` 编解码与反向表恢复）。
 
 ### 明确非目标（留待第 2–3 期）
 - 不修改现有 `plan_capture` 的用户可见摘录行为与既有测试文件。
 - 不实现部分重叠选区、改写重定位阈值、三级写入协调器（第 2 期）。
-- 不实现行内角标、3 行浮层、Modal 编辑器、设置页新项或目录迁移 UI（第 3 期）。
+- 不实现行内角标、浮层扩展、Modal 编辑器、设置页新项或目录迁移 UI（第 3 期）。
 
 ---
 
@@ -31,11 +31,11 @@
 | 约束 ID | 必须始终成立的条件 | 依据 | 验收 ID |
 | --- | --- | --- | --- |
 | P1-INV-1 | `crates/jian-core` 零 Obsidian/DOM/IO 依赖、零新增第三方 crate（仅 `serde`/`serde_json`），所有算法确定性可测 | ADR-0001、原则 7 | P1-AC-01..06 |
-| P1-INV-2 | 任意含 `|`、`,`、`"`、`-->`、多段落、嵌套列表及含 `##`/`###` 的围栏代码块正文，经序列化 → 解析往返后数据 100% 一致 | ADR-0006、原则 1 | P1-AC-01 |
-| P1-INV-3 | 损坏或非 Jian 协议头的 Markdown 绝不静默丢弃或覆写：非协议文件返回 `NotJianAnnotationFile`，损坏文件返回结构化错误/告警 | ADR-0006、原则 1 | P1-AC-02 |
-| P1-INV-4 | 路径校验一律拒绝含 `.` 开头目录段、空路径、绝对路径与 `..` 逃逸；防套娃硬规则拦截当前批注目录内及任意 `*.jian.md` 路径 | ADR-0006、ADR-0007 | P1-AC-04 |
-| P1-INV-5 | 删除并重建纯内存索引后，来源、`sid`、`eid`、批注正文、时间戳、双文件聚合与重复 `eid` 冲突状态完全一致 | ADR-0006、INV-4 | P1-AC-05 |
-| P1-INV-6 | 既有 `obsidian://jian` 链接无 `sid`/`eid` 时保持完全兼容；新增可选参数不影响现有 `plan_capture` 默认输出 | ADR-0002、原则 1 | P1-AC-03 |
+| P1-INV-2 | 任意含 `|`、`,`、`"`、`-->`、多段落、嵌套列表及含伪标题的围栏代码块正文，经序列化 → 解析往返后数据 100% 一致 | ADR-0011、原则 1 | P1-AC-01 |
+| P1-INV-3 | 损坏或非 Jian 协议头的 Markdown 绝不静默丢弃或覆写：非协议文件返回 `NotJianAnnotationFile`，损坏文件返回结构化错误/告警 | ADR-0010/0011、原则 1 | P1-AC-02 |
+| P1-INV-4 | 路径校验一律拒绝含 `.` 开头目录段、空路径、绝对路径与 `..` 逃逸；防套娃硬规则拦截当前批注目录内及任意 `*.jian.md` 路径 | ADR-0009/0010 | P1-AC-04 |
+| P1-INV-5 | 删除并重建纯内存索引后，来源、`sid`、`eid`、批注正文、时间戳、双文件聚合与重复 `eid` 冲突状态完全一致 | ADR-0012、INV-4 | P1-AC-05 |
+| P1-INV-6 | 既有 `obsidian://jian` 链接无 `sid`/`eid` 时保持完全兼容；新增可选参数不影响现有 `plan_capture` 默认输出 | ADR-0007、原则 1 | P1-AC-03 |
 
 ---
 

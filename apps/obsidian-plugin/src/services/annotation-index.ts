@@ -36,7 +36,7 @@ export interface NoteLookupEntry {
 }
 
 /**
- * Pure in-memory rebuildable annotation index (ADR-0006, Phase 1).
+ * Pure in-memory rebuildable annotation index (ADR-0012).
  * Stores zero authoritative state of its own; deleting and rebuilding from `*.jian.md`
  * files produces identical lookup tables, dual-file aggregations, and duplicate-eid reports.
  */
@@ -72,7 +72,7 @@ export class AnnotationIndex {
       if (!lower.startsWith(prefix) || !lower.endsWith('.jian.md')) {
         return false;
       }
-      // Single-level flat directory only (ADR-0006 2A)
+      // Single-level flat directory only (ADR-0010)
       const rest = file.path.slice(normDir.length + 1);
       return !rest.includes('/');
     });
@@ -154,7 +154,7 @@ export class AnnotationIndex {
     } catch (err: unknown) {
       this.filesByPath.delete(filePath);
       if (err instanceof JianWasmError) {
-        // Non-Jian user files are ignored per hard protocol-header rule (ADR-0006).
+        // Non-Jian user files are ignored per hard protocol-header rule (ADR-0010).
         if (err.code === 'not_jian_annotation_file') {
           this.corruptFiles.delete(filePath);
           return;

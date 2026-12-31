@@ -1,14 +1,14 @@
 # 待讨论 Issue：多文件批注写入的持久化操作日志（崩溃恢复）
 
 - **状态**：Open（待后续版本讨论，不阻塞批注首版）
-- **关联决策**：[ADR-0005 多文件写入与故障恢复](../adr/0005-write-consistency.md)
+- **关联决策**：[ADR-0013 无跨文件事务下按数据价值顺序写入并在回调内局部合并](../decisions/0013-order-multi-file-writes-with-callback-merge.md)
 - **关联规格**：[批注与多处摘录 AC-06](../specs/annotations.md)
 
 ## 背景
 
 在「未高亮选区 + 写批注并同时摘录」的最复杂路径下，一次用户提交需要依次写入 3 份库内文件：
 
-1. 批注文件 `Annotations/<源笔记名>--<6位短标识>.jian.md`
+1. 批注文件 `Annotations/<源笔记名>--<4位base36>.jian.md`
 2. 源笔记（补写原生 `==...==` 高亮）
 3. 目标笔记（写入带 `sid`/`eid` 的摘录）
 

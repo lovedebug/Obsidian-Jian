@@ -58,14 +58,14 @@ Jian 采用严格的 **Rust 核心 + 内联 WebAssembly + TypeScript Obsidian �
 ### Obsidian 插件宿主（`apps/obsidian-plugin/src/`）
 - `main.ts` — 插件生命周期、WASM 预热、图标注册、协议注册与版本更新提示检查。
 - `commands/capture-commands.ts` — 命令注册与编辑 / 阅读双视图右键菜单构建。
-- `services/capture-service.ts` — 摘录与仅高亮流程编排（写入边界见 [ADR-0005](adr/0005-write-consistency.md)）。
+- `services/capture-service.ts` — 摘录与仅高亮流程编排（写入边界见 [ADR-0013](decisions/0013-order-multi-file-writes-with-callback-merge.md)）。
 - `services/daily-note-service.ts` — 核心 `.obsidian/daily-notes.json` 读取、路径构造与模板渲染。
 - `services/excerpt-anchor.ts` — 阅读视图 DOM `TextQuoteSelector` 捕获 / 解析与 CSS Custom Highlight 闪烁定位。
 - `services/protocol-service.ts` — 面向阅读与编辑双视图的 `obsidian://jian` 协议处理器。
 - `services/wasm-bridge.ts` — 初始化内联 `jian_wasm_bg.wasm` 的强类型异步 / 同步包装层。
 - `services/annotation-id.ts` — 基于 Web Crypto 的组合一可读 ID 生成器（`YYMMDD-5位base36` 与 4 位 `source_tag`）。
-- `services/annotation-index.ts` — 纯内存可重建批注索引（第 1 期，尚未接入主生命周期 UI）。
-- `services/annotation-write-service.ts` — 1/2/3 文件分级顺序写入协调器与空选段 / 空文件清理（第 2 期）。
+- `services/annotation-index.ts` — 纯内存可重建批注索引（见 [ADR-0012](decisions/0012-keep-runtime-index-purely-derived-in-memory.md)）。
+- `services/annotation-write-service.ts` — 1/2/3 文件分级顺序写入协调器与空选段 / 空文件清理（见 [ADR-0013](decisions/0013-order-multi-file-writes-with-callback-merge.md)）。
 - `services/i18n.ts` — 自动检测中英双语翻译。
 - `ui/icons.ts` — 单色 `jian-seal` SVG 图标注册。
 - `ui/highlight-popover.ts` — 高亮触发的 2 行分栏摘录浮层（见[捕获规格](specs/capture.md)）。

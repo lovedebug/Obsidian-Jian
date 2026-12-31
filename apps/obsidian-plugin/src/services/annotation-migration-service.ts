@@ -27,7 +27,7 @@ export interface MergeFilesResult {
 
 /**
  * Migrates valid `*.jian.md` annotation files (protocol header verified) from `oldDir` to `newDir`
- * with read-back verification before switching and trashing verified originals (ADR-0006, AC-21..23).
+ * with read-back verification before switching and trashing verified originals (ADR-0009, AC-21..23).
  */
 export async function migrateAnnotationDirectory(
   app: App,
@@ -125,7 +125,7 @@ export async function migrateAnnotationDirectory(
 }
 
 /**
- * Updates annotation files when a source note is moved or renamed (ADR-0006 2A, AC-11):
+ * Updates annotation files when a source note is moved or renamed (ADR-0010, AC-11):
  * - Folder move only (same basename): updates `source_path` in place, does NOT rename `*.jian.md`.
  * - Filename rename: updates `source_path` + `source_title` and flat-renames `<newName>--<tag>.jian.md`.
  */
@@ -187,7 +187,7 @@ export async function handleSourceNoteRename(
 
 /**
  * Merges multiple `*.jian.md` files sharing the same `source_path` (e.g. from offline dual creation)
- * into the primary file and trashes redundant copies via `FileManager.trashFile` (ADR-0006, AC-24).
+ * into the primary file and trashes redundant copies via `FileManager.trashFile` (ADR-0012, AC-24).
  */
 export async function mergeDuplicateAnnotationFilesForSource(
   app: App,

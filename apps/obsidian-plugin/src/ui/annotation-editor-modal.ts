@@ -17,7 +17,7 @@ export interface AnnotationEditorOptions {
 }
 
 /**
- * Expanded Markdown editor modal for Jian annotations (opened via `⤢` from the inline popover or sidebar).
+ * Expanded Markdown editor modal for Jian annotations (ADR-0003/0011, opened via `⤢` from the inline popover or sidebar).
  * Supports Ctrl/Cmd+B/I, Enter auto-list continuation, [Edit | Preview], and direct jump to `*.jian.md`.
  */
 export class AnnotationEditorModal extends Modal {

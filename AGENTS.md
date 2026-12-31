@@ -9,7 +9,7 @@
 1. [`docs/PRD.md`](docs/PRD.md) — 产品定位、V1 已发布能力与 V2/V3 路线图。
 2. [`docs/UX.md`](docs/UX.md) — 交互入口、设置层级、图标与更新日志规范。
 3. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Rust / WASM / Obsidian 分层边界与代码地图。
-4. [`docs/adr/README.md`](docs/adr/README.md) — 版本化的架构决策记录（ADR），说明关键决策*为何*这样制定。
+4. [`docs/decisions/README.md`](docs/decisions/README.md) — 基于 MADR 4.0.0 的架构决策记录（ADR），说明关键决策*为何*这样制定。
 5. [开发流程](docs/development.md) 和 [规格索引](docs/specs/README.md) — 跨模块能力、持久化或复杂交互先按 [.agents/skills/design-spec/SKILL.md](.agents/skills/design-spec/SKILL.md) 整理行为、失败恢复和验收条件。Proposed 和 Draft 不代表批准。
 
 ## 常用命令
@@ -18,6 +18,7 @@
 npm run build        # 打包内联 WASM 到 main.js，并同步根目录清单（修改 Rust 后先运行 npm run build:wasm）
 npm run typecheck    # 严格 TypeScript 类型检查（apps/obsidian-plugin）
 npm run lint         # ESLint + 官方 eslint-plugin-obsidianmd 规则检查
+npm run adr:check    # MADR 4.0.0 格式（markdownlint-cli2）+ frontmatter/章节/索引/断链校验
 npm test             # Rust cargo test --workspace + Vitest 单元与真实 WASM 集成测试
 ```
 
@@ -30,7 +31,7 @@ npm test             # Rust cargo test --workspace + Vitest 单元与真实 WASM
   - 绝不使用 `innerHTML` / 未经净化的 HTML 注入，也不得包含未声明的网络遥测。
   - 保持根目录的 `manifest.json`、`versions.json` 和 `styles.css` 与 `apps/obsidian-plugin/` 同步（通过 `scripts/sync-manifests.mjs`）。
   - 必须以 0 错误通过 `npm run lint`（`eslint-plugin-obsidianmd`）。
-- **ADR 维护**：先查现有主题。澄清和合并时追加修订历史，保留原决定和建议。重大扩展标 Proposed，批准后记录范围。独立新决策或反转旧决定时用 [模板](docs/adr/0000-template.md) 新建 ADR。同步更新索引、规格和现行引用。
+- **ADR 维护**：遵循 [MADR 4.0.0](docs/decisions/0000-use-markdown-architectural-decision-records.md) 规范，每篇只聚焦一个独立决策。新建用 `npm run adr:new -- <slug>`，更新索引用 `npm run adr:index`，提交前跑通 `npm run adr:check`。反转已接受决定时另立新 ADR 并双向标注 `superseded by ADR-NNNN`，不原地涂改。
 - **发版同步**：任何版本号升级都必须同步更新 `manifest.json`、`apps/obsidian-plugin/manifest.json`、`versions.json`、`CHANGELOG.md` 和 `apps/obsidian-plugin/src/data/release-notes.ts`（Vitest 会检查当前清单版本具备非空的中英文更新要点；其余文件需单独复核，见 [发版检查](docs/specs/release-notes.md)）。
 
 ## 做决定前

@@ -1,8 +1,8 @@
 # 高亮与摘录
 
 - Status: Implemented
-- 基线 e932974，回溯整理。依据 [ADR 0001–0005](../adr/README.md)、[UX §2–5](../UX.md) 和 [架构](../ARCHITECTURE.md)。以下代码位置相对 apps/obsidian-plugin/src。
-- 范围为现有捕获、跳转和设置。批注与自动追踪见[草案](annotations.md)。
+- 依据 [ADR 0001–0002、0005、0007–0008、0013](../decisions/README.md)、[UX §2–5](../UX.md) 和 [架构](../ARCHITECTURE.md)。以下代码位置相对 apps/obsidian-plugin/src。
+- 范围为高亮捕获、回跳和设置。批注与选段级扩展见[批注规格](annotations.md)。
 
 ## 捕获路径
 

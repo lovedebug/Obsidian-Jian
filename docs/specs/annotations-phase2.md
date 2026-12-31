@@ -3,7 +3,7 @@
 - Status: Implemented（2026-12-30 · 已通过 Rust 37 项单元测试、Vitest 23 项集成测试、typecheck、lint 与 WASM 构建）
 - 更新日期：2026-12-30 · 目标阶段：批注第 2 期（核心读写与定位引擎层，暂不接入第 3 期 UI 装饰）
 - 前置依赖：[第 1 期实施规格](annotations-phase1.md)（Implemented）
-- 关联文档：[总规格](annotations.md)（Approved）· [ADR-0003](../adr/0003-source-anchoring.md) · [ADR-0004](../adr/0004-excerpt-dedup.md) · [ADR-0005](../adr/0005-write-consistency.md) · [ADR-0007](../adr/0007-annotation-lifecycle.md)
+- 关联文档：[总规格](annotations.md)（Implemented）· [ADR-0003](../decisions/0003-decouple-selection-excerpt-annotation-ids.md) · [ADR-0004](../decisions/0004-preserve-annotations-on-unlink.md) · [ADR-0005](../decisions/0005-anchor-sources-with-text-quotes.md) · [ADR-0006](../decisions/0006-isolate-excerpt-snapshots-from-source-edits.md) · [ADR-0008](../decisions/0008-deduplicate-excerpts-by-selection-per-section.md) · [ADR-0013](../decisions/0013-order-multi-file-writes-with-callback-merge.md)
 
 ---
 
@@ -13,7 +13,7 @@
 1. **严格原文重定位与改写识别（Rust `jian-core`）**：
    - 区分 4 种明确结果：`ExactMatch`（精确命中）、`RewrittenInHighlight`（原处微改，供顶部逐条一键更新快照）、`Ambiguous`（多候选歧义，拒绝瞎猜）、`Unmatched`（原句缺失/上下文完全冲突，防止误挂另一处同文，`AC-03`、`AC-04`）。
 2. **单条选段级去重（Rust `jian-core`）**：
-   - 落地 [ADR-0004](file:///home/antigravity/lovedebug/Obsidian-Jian/docs/adr/0004-excerpt-dedup.md) 批准的 `source_path + sid` 单条摘录级去重，彻底消除同篇两处同文、跨目录同名笔记、长句包含短句的误判（`AC-08`），同时保持既有 V1 测试 100% 兼容。
+   - 落地 [ADR-0008](../decisions/0008-deduplicate-excerpts-by-selection-per-section.md) 确立的 `source_path + sid` 单条摘录级去重，彻底消除同篇两处同文、跨目录同名笔记、长句包含短句的误判（`AC-08`），同时保持既有 V1 测试 100% 兼容。
 3. **选区归属、部分重叠与取消高亮规划（Rust `jian-core`）**：
    - 实现 `AC-15` 全部 5 类选区规则（完整归入已有 `sid`、单段闭合 `==...==` 外扩、部分越界自动扩展合并并更新锚点、跨多个无批注高亮合并、跨多个不同 `sid` 批注高亮拒绝并提示）。
    - 提供纯 Rust `plan_remove_highlight_edits`（仅剥离 `==...==` 标记，保留原文字句与列表/引用/标题结构，为 `AC-12` 提供底层编辑计划）。
@@ -24,7 +24,7 @@
    - 不全库扫描；打开笔记时提取无 `sid`/`eid` 的旧 `obsidian://jian` 链接，O(1) 查内存索引，仅在精确无歧义命中某 `sid` 时返回待用户确认的绑定候选，确认后补写链接 `sid`/`eid` 与批注反向表。
 
 ### 明确非目标（留待第 3 期）
-- 不实现行内微型角标（Badge）、桌面右侧边栏 / 手机底部 Sheet、Modal 编辑器、紧凑 3 行浮层。
+- 不实现行内微型角标（Badge）、桌面右侧边栏 / 手机底部 Sheet、Modal 编辑器、浮层扩展。
 - 不实现设置页「批注存储目录」配置项与跨目录迁移 UI（`AC-21`–`AC-25` 的 UI/迁移协调在第 3 期）。
 - 不接入 `main.ts` 的主动事件流或改变现有用户交互入口。
 
@@ -34,12 +34,12 @@
 
 | 约束 ID | 必须始终成立的条件 | 依据 | 验收 ID |
 | --- | --- | --- | --- |
-| P2-INV-1 | 两处相同短句删除第一处后，唯一剩余同文若与原 `prefix`/`suffix` 完全矛盾，绝不自动挂载 | ADR-0003、AC-04 | P2-AC-01 |
-| P2-INV-2 | 被动重定位与改写识别是纯计算（零磁盘写入）；仅在用户主动更新快照或编辑批注时才落盘 | ADR-0003、原则 1 | P2-AC-01 |
-| P2-INV-3 | 同篇同文不同 `sid`、跨目录同名笔记、长句含短句均不被误判重复；同 `source_path + sid` 重复摘录严格幂等 | ADR-0004、AC-08 | P2-AC-02 |
-| P2-INV-4 | 选区横跨 ≥2 个不同已有 `sid` 批注高亮时必须拒绝，绝不静默合并不同身份 | ADR-0007、原则 1 | P2-AC-03 |
-| P2-INV-5 | `Vault.process` 回调内基于磁盘最新正文执行同步 WASM 合并，不以过期的预计算全文覆盖并发手改 | ADR-0005、AC-06 | P2-AC-04 |
-| P2-INV-6 | 删空选段时若仍有关联摘录必须保留选段壳；空文件删除必须走 `FileManager.trashFile` 进回收站 | ADR-0006/0007 | P2-AC-04 |
+| P2-INV-1 | 两处相同短句删除第一处后，唯一剩余同文若与原 `prefix`/`suffix` 完全矛盾，绝不自动挂载 | ADR-0005、AC-04 | P2-AC-01 |
+| P2-INV-2 | 被动重定位与改写识别是纯计算（零磁盘写入）；仅在用户主动更新快照或编辑批注时才落盘 | ADR-0006、原则 1 | P2-AC-01 |
+| P2-INV-3 | 同篇同文不同 `sid`、跨目录同名笔记、长句含短句均不被误判重复；同 `source_path + sid` 重复摘录严格幂等 | ADR-0008、AC-08 | P2-AC-02 |
+| P2-INV-4 | 选区横跨 ≥2 个不同已有 `sid` 批注高亮时必须拒绝，绝不静默合并不同身份 | ADR-0003、原则 1 | P2-AC-03 |
+| P2-INV-5 | `Vault.process` 回调内基于磁盘最新正文执行同步 WASM 合并，不以过期的预计算全文覆盖并发手改 | ADR-0013、AC-06 | P2-AC-04 |
+| P2-INV-6 | 删空选段时若仍有关联摘录必须保留选段壳；空文件删除必须走 `FileManager.trashFile` 进回收站 | ADR-0004/0009 | P2-AC-04 |
 
 ---
 
@@ -201,7 +201,7 @@ pub enum SelectionResolution {
 | P2-AC-02 | 同篇两处同文不同 `sid`、跨目录同名笔记、长句含短句、以及同 `sid` / 同 `eid` 重复写入 | 前三者全部正常写入不被误拦；同 `sid` / 同 `eid` 严格判重幂等 | AC-08 |
 | P2-AC-03 | `AC-15` 全 5 类选区（已有 `sid` 内、单段未批注高亮内、部分越界、跨两普通高亮、跨两不同 `sid` 批注高亮）+ 剥离高亮测试 | 前 4 类按规则复用/扩展/新建且无 `====`；跨两不同 `sid` 被拒绝并列出冲突 `sid`；剥离高亮保留原文字句与列表/引用前缀 | AC-12、AC-15 |
 | P2-AC-04 | 模拟 Tier 1/2/3 写入、磁盘并发手改、第 3 步失败后按同 `eid` 重试、首次建目录失败回收、删空选段（有/无摘录）与空文件进回收站 | 并发手改不被覆盖；重试至多写一次摘录；首次建目录失败仅回收新建空目录；有摘录保留壳、无摘录删壳、空文件进回收站 | AC-06、AC-13、AC-19 |
-| P2-AC-05 | 目标笔记含 V1 无 `sid`/`eid` 旧链接（唯一匹配 vs 同文歧义），执行按需识别与一键绑定 | 唯一匹配返回候选并精准补写 `sid`/`eid` 不动周边手改；歧义项不返回自动绑定候选 | ADR-0007 |
+| P2-AC-05 | 目标笔记含 V1 无 `sid`/`eid` 旧链接（唯一匹配 vs 同文歧义），执行按需识别与一键绑定 | 唯一匹配返回候选并精准补写 `sid`/`eid` 不动周边手改；歧义项不返回自动绑定候选 | ADR-0003/0007 |
 | P2-AC-06 | 运行 `npm run build:wasm && npm run build` 与 `bash .agents/skills/project-goals/scripts/verify` | Rust + Vitest 全绿、0 lint/typecheck 错误、新旧标准均通过 | project-goals |
 
 ---

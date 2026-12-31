@@ -6,7 +6,7 @@ export type RemoveHighlightChoice = 'highlight-only' | 'highlight-and-delete' | 
 
 /**
  * 3-option confirmation dialog shown when removing a highlight that has linked
- * annotations or excerpts (ADR-0007, AC-12).
+ * annotations or excerpts (ADR-0004, AC-12).
  */
 export class RemoveHighlightModal extends Modal {
   private resolved = false;
