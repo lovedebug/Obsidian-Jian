@@ -19,6 +19,7 @@ function populateCaptureMenu(
   getSettings: () => MarginSettings,
   popover: HighlightPopoverController,
   explicitDomRange?: Range,
+  onAddAnnotation?: (view: MarkdownView, explicitDomRange?: Range) => void,
 ): void {
   const settings = getSettings();
   const defaultFile = resolveDefaultTargetFile(app, settings);
@@ -72,6 +73,17 @@ function populateCaptureMenu(
         void runHighlightAndPopover(app, view, getSettings, popover, explicitDomRange);
       });
   });
+
+  if (onAddAnnotation) {
+    menu.addItem((item) => {
+      item
+        .setTitle(t('menu.addAnnotation'))
+        .setIcon('pencil')
+        .onClick(() => {
+          onAddAnnotation(view, explicitDomRange);
+        });
+    });
+  }
 }
 
 async function runHighlightAndPopover(
@@ -113,6 +125,7 @@ export function registerCaptureCommandsAndMenus(
   getSettings: () => MarginSettings,
   popover: HighlightPopoverController,
   openReleaseNotes: () => void,
+  onAddAnnotation?: (view: MarkdownView, explicitDomRange?: Range) => void,
 ): void {
   const { app } = plugin;
 
@@ -175,12 +188,12 @@ export function registerCaptureCommandsAndMenus(
       if (!(info instanceof MarkdownView) || !info.file) return;
       if (!isPathAllowedByWhitelist(info.file.path, getSettings().sourceFolderWhitelist)) return;
       menu.addSeparator();
-      populateCaptureMenu(app, menu, info, getSettings, popover);
+      populateCaptureMenu(app, menu, info, getSettings, popover, undefined, onAddAnnotation);
     }),
   );
 
   // Reading View right-click context menu when non-highlighted prose is selected
-  plugin.registerDomEvent(document, 'contextmenu', (event: MouseEvent) => {
+  plugin.registerDomEvent(activeDocument, 'contextmenu', (event: MouseEvent) => {
     if (event.defaultPrevented) return;
     const view = app.workspace.getActiveViewOfType(MarkdownView);
     if (!view || !view.file || view.getMode() !== 'preview') return;
@@ -189,7 +202,7 @@ export function registerCaptureCommandsAndMenus(
     if (!previewRoot || !previewRoot.contains(event.target as Node)) return;
     if (!isPathAllowedByWhitelist(view.file.path, getSettings().sourceFolderWhitelist)) return;
 
-    const selection = document.getSelection();
+    const selection = activeDocument.getSelection();
     if (!selection || selection.isCollapsed || selection.rangeCount === 0) return;
 
     const range = selection.getRangeAt(0);
@@ -199,7 +212,15 @@ export function registerCaptureCommandsAndMenus(
 
     event.preventDefault();
     const menu = new Menu();
-    populateCaptureMenu(app, menu, view, getSettings, popover, range.cloneRange());
+    populateCaptureMenu(
+      app,
+      menu,
+      view,
+      getSettings,
+      popover,
+      range.cloneRange(),
+      onAddAnnotation,
+    );
     menu.showAtMouseEvent(event);
   });
 }

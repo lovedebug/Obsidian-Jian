@@ -1,6 +1,6 @@
 {
   "name": "obsidian-jian-workspace",
-  "version": "0.1.5",
+  "version": "2.0.2",
   "private": true,
   "description": "Jian (笺) - Local-first knowledge capture plugin for Obsidian",
   "workspaces": [
@@ -12,12 +12,18 @@
     "build": "npm run build:plugin && node scripts/sync-manifests.mjs",
     "build:all": "npm run build:wasm && npm run build",
     "dev": "npm --workspace=apps/obsidian-plugin run dev",
+    "dev-build": "npm run build:plugin && node scripts/dev-build.mjs",
     "typecheck": "npm --workspace=apps/obsidian-plugin run typecheck",
-    "lint": "eslint apps/obsidian-plugin/src tests",
+    "lint:ts": "eslint --max-warnings 0 apps/obsidian-plugin/src tests",
+    "lint:css": "stylelint --max-warnings 0 apps/obsidian-plugin/styles.css",
+    "lint": "npm run lint:ts && npm run lint:css",
     "test:rust": "cargo test --workspace",
     "test:ts": "vitest run",
     "test": "npm run test:rust && npm run test:ts",
-    "version": "node scripts/sync-manifests.mjs"
+    "version": "node scripts/sync-manifests.mjs",
+    "adr:new": "node scripts/adr.mjs new",
+    "adr:index": "node scripts/adr.mjs index",
+    "adr:check": "markdownlint-cli2 --config docs/decisions/.markdownlint.yml \"docs/decisions/*.md\" \"!docs/decisions/adr-template-bare*.md\" && node scripts/adr.mjs check"
   },
   "devDependencies": {
     "@eslint/js": "^9.25.1",
@@ -26,9 +32,17 @@
     "eslint": "^9.25.1",
     "eslint-plugin-obsidianmd": "^0.6.0",
     "jsdom": "^26.1.0",
+    "madr": "^4.0.0",
+    "markdownlint-cli2": "^0.25.0",
     "obsidian": "^1.16.0",
+    "stylelint": "^17.16.0",
+    "stylelint-config-obsidianmd": "^0.1.0",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.31.1",
     "vitest": "^3.1.2"
+  },
+  "dependencies": {
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "6.43.13"
   }
 }

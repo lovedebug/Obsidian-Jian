@@ -1,47 +1,51 @@
-# Jian (笺) — Product Requirements Document (PRD)
+# Jian (笺) — 产品需求文档（PRD）
 
-> **Capture thoughts. Preserve context.**
+> **Capture thoughts. Preserve context.（捕捉想法，保留语境。）**
 
-## 1. Product Positioning
+## 1. 产品定位
 
-**Jian (笺)** is a local-first knowledge capture plugin for Obsidian. It lets readers turn any selected passage—single-line or cross-paragraph—into a clean native highlight and a structured, source-linked excerpt in their Daily Note (or any target note) in a single action.
+**Jian (笺)** 是一款本地优先的 Obsidian 知识摘录插件，让读者能够通过一次操作，将任意选中的段落（单行或跨段）转为干净的原生高亮，并在今日日记（或任意目标笔记）中生成带精确原文回链的结构化摘录。
 
-### Core Principles
+### 核心原则
 
-- **Local-first**: 100% of data stays in the user's local Markdown Vault; zero external servers or telemetry.
-- **Source-aware**: Every excerpt links back to its exact origin in the source note.
-- **Non-destructive**: Preserves original Markdown structure (lists, blockquotes, headings, frontmatter, code fences) and never loses content.
-- **Idempotent**: Re-capturing the same passage into the same target note never creates duplicate entries or broken `====` double highlights.
-- **Agent-ready**: Produces clean, predictable Markdown and keeps core logic in a standalone Rust crate (`jian-core`) for future CLI and AI Agent workflows.
+- **本地优先（Local-first）**：100% 数据留在用户本地 Markdown 库内，零外部服务器、零遥测。
+- **语境可溯（Source-aware）**：每条摘录都链接回源笔记中的精确原文位置。
+- **非破坏性（Non-destructive）**：保留原有 Markdown 结构（列表、引用、标题、frontmatter、围栏代码块），绝不丢失内容。
+- **幂等可靠（Idempotent）**：将同一段落重复摘录到同一目标笔记时，不会产生重复条目或损坏的 `====` 双重高亮。
+- **面向 Agent（Agent-ready）**：输出干净、可预测的 Markdown，并将核心逻辑保留在独立 Rust crate（`jian-core`）中，便于未来 CLI 与 AI Agent 复用。
 
-## 2. V1 Scope (Shipped)
+## 2. V1 范围（已发布）
 
-| Capability | Status | Implementation Notes |
+| 能力 | 状态 | 实现说明 |
 | --- | --- | --- |
-| Cross-paragraph one-action capture | Shipped | Wraps each paragraph/list/blockquote cleanly in `==...==` while preserving structural prefixes. |
-| Clean source notes (no `^block-id` by default) | Shipped | Default `text-quote` mode writes `==...==` only; links via `[[file|title]] · [Locate](<obsidian://jian?...>)`. |
-| Optional native Block ID mode | Shipped | Deterministic 6-char hex `^xxxxxx` attached to the first touched block; reuses existing user Block IDs. |
-| Editing / Live Preview & Reading View support | Shipped | Editor uses UTF-16 CodeMirror offsets; Reading View captures W3C `TextQuoteSelector` and resolves offsets in Rust. |
-| Multiple capture triggers | Shipped | Command Palette (user binds `Ctrl+Shift+H` / `Cmd+Shift+H`), right-click context menu, and toggleable floating selection popup. |
-| Smart Daily Note & arbitrary note targets | Shipped | Auto-reads `.obsidian/daily-notes.json` with optional overrides; fuzzy note picker for any vault note. |
-| Same-note deduplication & atomic rollback | Shipped | Normalized content comparison prevents duplicates; target/source write failure rolls back cleanly. |
-| Customizable excerpt template | Shipped | Multi-paragraph list/blockquote continuation indentation + live WASM preview in Settings. |
-| Bilingual UI & in-app release notes | Shipped | Auto-detects Obsidian language (`en` / `zh`); shows concise changelog modal once per upgrade. |
-| Desktop & Mobile (`isDesktopOnly: false`) | Shipped | Single-file inlined WASM bundle with zero Node.js built-ins. |
+| 跨段一键摘录 | 已发布 | 为每个段落 / 列表项 / 引用块干净地包裹 `==...==`，保留结构前缀。 |
+| 干净的源笔记（默认无 `^block-id`） | 已发布 | 默认 `text-quote` 模式仅写 `==...==`，通过 `[[file\|title]] · [Locate](<obsidian://jian?...>)` 链接回原文。 |
+| 可选原生 Block ID 模式 | 已发布 | 在首个涉及块末尾附加确定性 6 位十六进制 `^xxxxxx`；复用用户已有的 Block ID。 |
+| 编辑 / 实时预览与阅读视图双支持 | 已发布 | 编辑视图使用 CodeMirror UTF-16 偏移；阅读视图提取 W3C `TextQuoteSelector` 并在 Rust 中解析回精确偏移。 |
+| 多入口触发 | 已发布 | 命令面板（用户自绑 `Ctrl+Shift+H` / `Cmd+Shift+H`）、右键菜单，以及可开关的高亮动作浮层（见[触发细节](specs/capture.md)）。 |
+| 智能日记与任意目标笔记 | 已发布 | 自动读取 `.obsidian/daily-notes.json` 并支持覆盖项；模糊选择器支持任意库内笔记。 |
+| 分区去重与写入补偿 | 已发布 | 在目标分区内比较摘录；写目标后若源编辑抛错，尝试撤销目标改动（见[边界说明](specs/capture.md)）。 |
+| 可自定义摘录模板 | 已发布 | 支持多段落列表 / 引用续行缩进，设置页提供实时 WASM 预览。 |
+| 中英双语界面与应用内更新日志 | 已发布 | 自动检测 Obsidian 语言（`en` / `zh`）；版本变化时可选择弹出精简更新说明。 |
+| 桌面端与移动端通用（`isDesktopOnly: false`） | 已发布 | 单文件内联 WASM 打包，零 Node.js 内置模块依赖。 |
 
-### V1 Guardrails (Intentional Constraints)
+### V1 防护边界（有意限制）
 
-- Refuses captures inside YAML frontmatter or fenced code blocks with clear user notices.
-- Refuses capturing a note into itself.
-- Supports collapsed cursor inside an existing `==...==` span (captures without re-wrapping).
+- 拒绝在 YAML frontmatter 或围栏代码块内捕获，并给出明确提示。
+- 拒绝将一篇笔记摘录到自身。
+- 支持折叠光标位于已有 `==...==` 高亮内部时直接摘录（不重复包裹）。
 
-## 3. Roadmap
+## 3. 路线图
 
-### V2 — Connect (Synchronization & CLI)
-- Event-driven Markdown sync: detect highlight edits, deletions (mark stale rather than silently deleting user notes), and source file renames.
-- `jian-cli`: standalone binary compiled from `jian-core` for terminal and AI Agent automation.
-- Batch export / backlink audit commands.
+### V2 — Connect（同步、批注与 CLI）
+- 事件驱动的 Markdown 同步：检测高亮编辑、删除（标记失效而非静默删除用户笔记）与源笔记改名。
+- 批注大库冷启动与索引加速（条件触发，需先按 `empirical-research` 在真机/大库实测再立 ADR）：首版采用从 `Annotations/*.jian.md` 重建的纯内存索引；若真实设备（尤其移动端）在数千份 `*.jian.md` 规模下冷启动偏慢，按两级演进：
+  1. **轻方案（不改持久化边界）**：`AnnotationIndex.rebuild` 将串行 `Vault.cachedRead` 改为受控并发分批读取（如并发度 16），并改为「优先索引当前打开源笔记，其余后台空闲分批建索引」的懒加载策略。
+  2. **重方案（需先写 ADR 评估一致性与内存上限）**：引入可重建本地持久化缓存（IndexedDB 或插件本地二进制快照 + `mtime/size` 增量校验），或将全库索引常驻 WASM 堆内以减少 JS↔WASM JSON 序列化开销。
+- 批注文档格式可配置与存量迁移（可选）：当前首版收敛为「一高亮一原生 Callout 卡片」单一标准格式；后续如有重度纯文本手改诉求，可在解析器双兼容的前提下增加「分割线 + 紧凑列表」可选排版格式，并提供存量 `*.jian.md` 文件的可选批量迁移命令。
+- `jian-cli`：基于 `jian-core` 编译的独立命令行二进制，服务终端与 AI Agent 自动化。
+- 批量导出与反链审计命令。
 
-### V3 — Understand (AI & Knowledge Synthesis)
-- Local/configurable AI classification, tagging, and cross-note linking over structured highlights.
-- Automated weekly and monthly knowledge digests built on captured excerpts.
+### V3 — Understand（AI 与知识综合）
+- 基于结构化高亮与批注的本地 / 可配置 AI 分类、打标与跨笔记关联。
+- 基于已捕获摘录自动生成周度与月度知识摘要。

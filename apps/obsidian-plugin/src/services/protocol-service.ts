@@ -1,8 +1,9 @@
 import { App, MarkdownView, Notice, ObsidianProtocolData, TFile, WorkspaceLeaf, normalizePath } from 'obsidian';
 
+import type { AnnotationIndex } from './annotation-index';
 import { highlightTextQuoteInDom, parseTextQuote } from './excerpt-anchor';
 import { t } from './i18n';
-import { locateQuoteInMarkdownWasm } from './wasm-bridge';
+import { locateQuoteInMarkdownWasm, relocateAnnotationGroupWasm } from './wasm-bridge';
 
 function findOrCreateLeafForFile(app: App, file: TFile): WorkspaceLeaf {
   const existing = app.workspace.getLeavesOfType('markdown').find((leaf) => {
@@ -23,14 +24,27 @@ function waitTick(ms: number): Promise<void> {
 }
 
 /**
- * Handles `obsidian://jian?vault=...&file=...&section=...&quote=...` URIs registered via
- * `Plugin.registerObsidianProtocolHandler('jian', ...)`.
+ * Handles `obsidian://jian?vault=...&sid=...&eid=...&note=...&file=...&section=...&quote=...` URIs
+ * registered via `Plugin.registerObsidianProtocolHandler('jian', ...)`.
  */
 export async function handleJianProtocolUri(
   app: App,
   params: ObsidianProtocolData,
+  annotationIndex?: AnnotationIndex,
+  onOpenAnnotations?: (sourcePath: string, sid?: string) => void | Promise<void>,
 ): Promise<void> {
-  const rawFile = params.file?.trim();
+  const noteId = params.note?.trim();
+  let rawFile = params.file?.trim();
+  let sid = params.sid?.trim();
+
+  if (noteId && annotationIndex && (!rawFile || !sid)) {
+    const entry = annotationIndex.getByNoteId(noteId);
+    if (entry) {
+      rawFile = rawFile || entry.sourcePath;
+      sid = sid || entry.sid;
+    }
+  }
+
   if (!rawFile) return;
 
   const normalized = normalizePath(rawFile);
@@ -51,19 +65,74 @@ export async function handleJianProtocolUri(
 
   const selector = parseTextQuote(params.quote);
   const section = params.section?.trim();
+  const shouldOpenPanel = Boolean(noteId && onOpenAnnotations);
 
   // Give Obsidian's renderer / CodeMirror a brief frame to mount content.
   await waitTick(120);
+
+  // 1. Prioritize `sid` lookup via AnnotationIndex + strict relocation (AC-04, AC-26)
+  if (sid && annotationIndex) {
+    const group = annotationIndex.getGroupBySid(target.path, sid);
+    if (group) {
+      const sourceText =
+        view.getMode() === 'source'
+          ? view.editor.getValue()
+          : await app.vault.cachedRead(target);
+      const relocated = await relocateAnnotationGroupWasm(sourceText, group);
+      if (relocated.status === 'exact_match' || relocated.status === 'rewritten_in_highlight') {
+        if (view.getMode() === 'source') {
+          const from = view.editor.offsetToPos(relocated.range.start_utf16);
+          const to = view.editor.offsetToPos(relocated.range.end_utf16);
+          view.editor.setSelection(from, to);
+          view.editor.scrollIntoView({ from, to }, true);
+          view.editor.focus();
+          if (shouldOpenPanel) {
+            await onOpenAnnotations?.(target.path, sid);
+          }
+          return;
+        }
+        const previewRoot = view.containerEl.querySelector<HTMLElement>('.markdown-preview-view');
+        const effectiveSelector = {
+          type: 'TextQuoteSelector' as const,
+          exact:
+            relocated.status === 'rewritten_in_highlight'
+              ? relocated.current_text
+              : group.exact,
+          prefix: group.prefix || undefined,
+          suffix: group.suffix || undefined,
+        };
+        if (previewRoot && highlightTextQuoteInDom(previewRoot, previewRoot, effectiveSelector)) {
+          if (shouldOpenPanel) {
+            await onOpenAnnotations?.(target.path, sid);
+          }
+          return;
+        }
+      } else {
+        // Refused mis-attachment on deleted/ambiguous passage (AC-04)
+        new Notice(t('notice.excerptNotLocated'));
+        if (shouldOpenPanel) {
+          await onOpenAnnotations?.(target.path, sid);
+        }
+        return;
+      }
+    }
+  }
 
   if (selector) {
     if (view.getMode() === 'preview') {
       const previewRoot = view.containerEl.querySelector<HTMLElement>('.markdown-preview-view');
       if (previewRoot && highlightTextQuoteInDom(previewRoot, previewRoot, selector)) {
+        if (shouldOpenPanel) {
+          await onOpenAnnotations?.(target.path, sid);
+        }
         return;
       }
       // Retry once after deferred preview rendering settles.
       await waitTick(220);
       if (previewRoot && highlightTextQuoteInDom(previewRoot, previewRoot, selector)) {
+        if (shouldOpenPanel) {
+          await onOpenAnnotations?.(target.path, sid);
+        }
         return;
       }
     } else {
@@ -75,6 +144,9 @@ export async function handleJianProtocolUri(
         editor.setSelection(from, to);
         editor.scrollIntoView({ from, to }, true);
         editor.focus();
+        if (shouldOpenPanel) {
+          await onOpenAnnotations?.(target.path, sid);
+        }
         return;
       }
     }
@@ -83,6 +155,14 @@ export async function handleJianProtocolUri(
   // Fallback: jump to nearest heading if exact quote text was heavily edited.
   if (section) {
     await app.workspace.openLinkText(`${target.path}#${section}`, '', false);
+    if (shouldOpenPanel) {
+      await onOpenAnnotations?.(target.path, sid);
+    }
+    return;
+  }
+
+  if (shouldOpenPanel) {
+    await onOpenAnnotations?.(target.path, sid);
     return;
   }
 

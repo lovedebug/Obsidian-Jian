@@ -5,6 +5,7 @@
     opacity: 0;
     transform: translateY(3px) scale(0.985);
   }
+
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
@@ -26,7 +27,7 @@
   border-radius: 9px;
   border: 1px solid var(--background-modifier-border);
   background-color: var(--background-primary);
-  box-shadow: var(--shadow-s, 0 4px 16px rgba(0, 0, 0, 0.14));
+  box-shadow: var(--shadow-s, 0 4px 16px rgb(0 0 0 / 14%));
   user-select: none;
   animation: jian-popover-in 110ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -148,7 +149,7 @@
 
 /* 2. Reading View CSS Custom Highlight Jump Target */
 ::highlight(jian-excerpt-target) {
-  background-color: var(--text-highlight-bg, rgba(245, 183, 49, 0.38));
+  background-color: var(--text-highlight-bg, rgb(245 183 49 / 38%));
   color: inherit;
 }
 
@@ -293,11 +294,268 @@
   margin: 0;
   padding: 10px 12px;
   white-space: pre-wrap;
-  word-break: break-word;
+  overflow-wrap: anywhere;
   font-family: var(--font-monospace);
   font-size: var(--font-ui-smaller, 12px);
   line-height: 1.55;
   color: var(--text-normal);
+}
+
+/* Suppress Obsidian's default external-link arrow (both background-image and theme ::after) on Jian protocol links */
+.markdown-rendered a[href^="obsidian://jian?"].external-link,
+.markdown-source-view.mod-cm6 a[href^="obsidian://jian?"].external-link,
+a[href^="obsidian://jian?"].external-link,
+a[href^="obsidian://jian?"] {
+  background-image: none;
+  padding-right: 0;
+}
+
+.markdown-rendered a[href^="obsidian://jian?"].external-link::after,
+.markdown-source-view.mod-cm6 a[href^="obsidian://jian?"].external-link::after,
+a[href^="obsidian://jian?"].external-link::after,
+a[href^="obsidian://jian?"]::after {
+  display: none;
+  content: none;
+}
+
+/* Push Jian jump link + annotation badge to the top-right of Callout card headers (pure Markdown preserved) */
+.callout-title-inner:has(> a[href^="obsidian://jian?"]) {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  gap: 6px;
+}
+
+.callout-title-inner:has(> a[href^="obsidian://jian?"]) > a[href^="obsidian://jian?"] {
+  margin-left: auto;
+}
+
+.callout-title-inner:has(> a[href^="obsidian://jian?"]) > .jian-ann-badge {
+  margin-left: 0;
+}
+
+.jian-tpl-designer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 0 4px 0;
+}
+
+.jian-tpl-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.jian-tpl-preset-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.jian-tpl-row-label {
+  font-size: var(--font-ui-smaller, 12px);
+  color: var(--text-muted);
+  margin-right: 2px;
+}
+
+.jian-tpl-preset-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 5px;
+  border: none;
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+  font-size: var(--font-ui-smaller, 12px);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.jian-tpl-preset-btn:hover {
+  background-color: var(--background-modifier-border);
+}
+
+.jian-tpl-preset-btn.is-active {
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.jian-tpl-custom-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-secondary);
+}
+
+.jian-tpl-textarea {
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller, 12px);
+  line-height: 1.5;
+}
+
+.jian-tpl-vars-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.jian-tpl-vars-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-right: 2px;
+}
+
+.jian-tpl-var-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 5px;
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-primary);
+  color: var(--text-accent);
+  font-family: var(--font-monospace);
+  font-size: 11px;
+  cursor: pointer;
+  transition: background-color 100ms ease, border-color 100ms ease;
+}
+
+.jian-tpl-var-chip:hover {
+  background-color: var(--background-modifier-hover);
+  border-color: var(--interactive-accent);
+}
+
+.jian-tpl-mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-primary);
+}
+
+.jian-tpl-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color 100ms ease, color 100ms ease;
+}
+
+.jian-tpl-mode-btn:hover {
+  color: var(--text-normal);
+}
+
+.jian-tpl-mode-btn.is-active {
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.jian-tpl-preview-rendered {
+  padding: 12px 14px;
+  font-size: var(--font-ui-small, 13px);
+  line-height: 1.6;
+  color: var(--text-normal);
+  background-color: var(--background-primary);
+}
+
+.jian-tpl-preview-rendered > :first-child {
+  margin-top: 0;
+}
+
+.jian-tpl-preview-rendered > :last-child {
+  margin-bottom: 0;
+}
+
+.jian-tpl-preview-rendered h3 {
+  margin: 0 0 10px 0;
+  padding: 0;
+  font-size: 1.04em;
+  font-weight: var(--font-semibold, 600);
+}
+
+.jian-tpl-preview-rendered ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.jian-tpl-preview-rendered li + li {
+  margin-top: 8px;
+}
+
+.jian-tpl-preview-rendered blockquote {
+  margin: 0 0 10px 0;
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid var(--blockquote-border-color, var(--interactive-accent));
+  background: transparent;
+}
+
+.jian-ann-note-body > p:first-child {
+  margin-top: 0;
+}
+
+.jian-ann-note-body > p:last-child {
+  margin-bottom: 0;
+}
+
+.jian-tpl-preview-rendered blockquote > p:first-child {
+  margin-top: 0;
+}
+
+.jian-tpl-preview-rendered blockquote > p:last-child {
+  margin-bottom: 0;
+}
+
+.jian-tpl-preview-rendered .callout {
+  margin: 0 0 10px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+}
+
+.jian-tpl-preview-rendered .callout-title {
+  gap: 6px;
+  font-size: var(--font-ui-smaller, 12px);
+}
+
+.jian-tpl-preview-rendered .callout-content {
+  padding-left: 0;
+  margin-top: 6px;
+}
+
+.jian-tpl-preview-rendered .callout-content > p:first-child {
+  margin-top: 0;
+}
+
+.jian-tpl-preview-rendered .callout-content > p:last-child {
+  margin-bottom: 0;
+}
+
+.jian-tpl-designer .jian-tpl-custom-box.is-hidden,
+.jian-tpl-designer .jian-tpl-preview-rendered.is-hidden,
+.jian-tpl-designer .margin-template-preview.is-hidden {
+  display: none;
 }
 
 /* Collapsible Advanced drawer */
@@ -422,4 +680,686 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* --- Phase 3: Annotations UI (3-row popover, inline micro-badges, modal editor, side view & mobile sheet) --- */
+
+.jian-popover-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--background-modifier-border);
+}
+
+.jian-popover-action-danger:hover {
+  color: var(--text-error);
+}
+
+.jian-ann-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.jian-ann-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 5px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.1;
+  vertical-align: middle;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 120ms ease, background-color 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+
+/* Style A: Soft centered amber pill (default) */
+.jian-ann-badge-pill {
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: var(--color-orange, #b45309);
+  background: color-mix(in srgb, var(--color-orange, #d97706) 15%, transparent);
+  border: none;
+}
+
+.jian-ann-badge-pill:hover {
+  background: color-mix(in srgb, var(--color-orange, #d97706) 24%, transparent);
+  transform: translateY(-0.5px);
+}
+
+/* Style B: Minimal accent circular dot */
+.jian-ann-badge-dot {
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-weight: 600;
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+  opacity: 0.9;
+}
+
+.jian-ann-badge-dot:hover {
+  opacity: 1;
+  transform: translateY(-0.5px);
+}
+
+/* Style C: Subtle inline text */
+.jian-ann-badge-text {
+  gap: 3px;
+  padding: 0 2px;
+  font-weight: 400;
+  color: var(--text-muted);
+  background: transparent;
+}
+
+.jian-ann-badge-text .jian-ann-badge-text-label {
+  text-decoration: none;
+  border-bottom: 1px dotted currentcolor;
+  padding-bottom: 1px;
+}
+
+.jian-ann-badge-text:hover {
+  color: var(--text-normal);
+}
+
+.jian-ann-badge-overlay {
+  position: absolute;
+  left: var(--jian-badge-x, 0);
+  top: var(--jian-badge-y, 0);
+  margin-left: 0;
+  pointer-events: auto;
+}
+
+.jian-ann-badge-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+}
+
+.jian-ann-badge-icon svg {
+  width: 12px;
+  height: 12px;
+}
+
+.jian-ann-badge-pill .jian-ann-badge-icon svg path {
+  fill: currentcolor;
+  stroke: currentcolor;
+  stroke-width: 1.4;
+}
+
+/* Subtle H6 timestamp jump links in Scheme A `*.jian.md` annotation documents */
+h6 > a[href^="obsidian://jian?"] {
+  font-weight: 500;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+h6 > a[href^="obsidian://jian?"]:hover {
+  color: var(--text-accent);
+  text-decoration: underline;
+}
+
+.jian-ann-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.jian-annotation-modal-title {
+  margin: 0;
+}
+
+.jian-annotation-quote-preview {
+  margin: 0 0 12px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--interactive-accent);
+  background: var(--background-secondary);
+  border-radius: 4px;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.jian-ann-editor-box {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+
+.jian-ann-editor-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+}
+
+.jian-annotation-textarea {
+  display: block;
+  width: 100%;
+  min-height: 128px;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 0;
+  resize: vertical;
+  margin: 0;
+  background: transparent;
+  font-family: var(--font-text);
+  font-size: var(--font-ui-medium, 14px);
+  line-height: 1.55;
+}
+
+.jian-annotation-textarea:focus {
+  box-shadow: none;
+  outline: none;
+}
+
+.jian-ann-editor-preview {
+  min-height: 128px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 10px 12px;
+  font-size: var(--font-ui-medium, 14px);
+  line-height: 1.55;
+}
+
+.jian-ann-editor-preview > :first-child {
+  margin-top: 0;
+}
+
+.jian-ann-editor-preview > :last-child {
+  margin-bottom: 0;
+}
+
+.jian-ann-editor-box textarea.is-hidden,
+.jian-ann-editor-box .jian-ann-editor-preview.is-hidden {
+  display: none;
+}
+
+.jian-annotation-excerpt-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.jian-annotation-linked-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.jian-annotation-excerpt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--text-accent);
+  background: color-mix(in srgb, var(--interactive-accent) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--interactive-accent) 32%, transparent);
+}
+
+.jian-annotation-excerpt-label {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.jian-annotation-modal-actions,
+.jian-remove-highlight-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.jian-ann-side-view {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.jian-ann-side-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.jian-ann-side-title {
+  font-weight: 600;
+  font-size: var(--font-ui-medium);
+}
+
+.jian-ann-empty {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  padding: 12px 4px;
+}
+
+.jian-ann-group-card {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  padding: 10px;
+  margin-bottom: 10px;
+  background: var(--background-primary);
+}
+
+.jian-ann-group-quote {
+  margin: 0 0 8px;
+  padding: 4px 8px;
+  border-left: 3px solid var(--interactive-accent);
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.jian-ann-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  border-radius: 6px;
+  font-size: var(--font-ui-smaller);
+}
+
+.jian-ann-banner-warn {
+  background: color-mix(in srgb, var(--text-warning) 14%, transparent);
+}
+
+.jian-ann-banner-info {
+  background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
+}
+
+.jian-ann-banner-muted {
+  background: var(--background-secondary);
+}
+
+.jian-ann-diff-new {
+  font-weight: 600;
+}
+
+.jian-ann-diff-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.jian-ann-note-item {
+  padding: 8px 0;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.jian-ann-note-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+
+.jian-ann-note-time {
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+.jian-ann-note-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.jian-ann-hover-actions {
+  opacity: 0.25;
+  transition: opacity 120ms ease;
+}
+
+.jian-thread-note:hover .jian-ann-hover-actions,
+.jian-thread-note:focus-within .jian-ann-hover-actions,
+.jian-ann-note-item:hover .jian-ann-hover-actions,
+.jian-ann-note-item:focus-within .jian-ann-hover-actions {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .jian-ann-hover-actions {
+    opacity: 1;
+  }
+}
+
+.jian-ann-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-muted);
+}
+
+.jian-ann-icon-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.jian-ann-icon-btn:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.jian-ann-icon-btn-danger:hover {
+  color: var(--text-error);
+}
+
+.jian-ann-btn-sm {
+  font-size: 12px;
+  padding: 4px 10px;
+  height: 28px;
+  line-height: 1;
+}
+
+.jian-ann-group-footer {
+  margin-top: 4px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* --- Inline Annotation Thread Popover (Scheme A) --- */
+
+.jian-ann-thread-popover {
+  position: fixed;
+  left: var(--jian-thread-x, 16px);
+  top: var(--jian-thread-y, 16px);
+  z-index: 60;
+  width: 344px;
+  max-width: calc(100vw - 24px);
+  border-radius: 10px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s, 0 8px 24px rgb(0 0 0 / 16%));
+  overflow: hidden;
+}
+
+.jian-thread-inner {
+  display: flex;
+  flex-direction: column;
+}
+
+.jian-thread-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 8px 7px 12px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  cursor: grab;
+  user-select: none;
+}
+
+.jian-ann-thread-popover.is-dragging .jian-thread-header {
+  cursor: grabbing;
+}
+
+.jian-thread-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.jian-thread-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.jian-thread-count {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--background-modifier-hover);
+  color: var(--text-muted);
+}
+
+.jian-thread-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.jian-thread-text-btn {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  padding: 3px 7px;
+  height: 24px;
+  line-height: 1;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-muted);
+}
+
+.jian-thread-text-btn:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.jian-thread-banner {
+  margin: 8px 10px 0;
+}
+
+.jian-thread-list {
+  max-height: 270px;
+  overflow-y: auto;
+  padding: 2px 0;
+}
+
+.jian-thread-note {
+  padding: 9px 12px 7px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.jian-thread-note:last-child {
+  border-bottom: none;
+}
+
+.jian-thread-note-body {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-normal);
+  margin-bottom: 4px;
+}
+
+.jian-thread-note-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.jian-thread-edit-input {
+  width: 100%;
+  resize: vertical;
+  font-family: var(--font-text);
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+
+.jian-thread-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.jian-thread-footer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 8px;
+  border-top: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+}
+
+.jian-thread-quick-input {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  height: 28px;
+  padding: 4px 8px;
+}
+
+.jian-thread-create-body {
+  padding: 10px 10px 6px;
+}
+
+.jian-thread-create-textarea {
+  display: block;
+  width: 100%;
+  min-height: 76px;
+  resize: vertical;
+  padding: 7px 9px;
+  border-radius: 6px;
+  font-family: var(--font-text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.jian-thread-create-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 6px 10px 9px;
+}
+
+/* Scheme 1 Callout-card styling scoped exclusively to Jian's `*.jian.md` annotation documents */
+.jian-annotation-doc .callout[data-callout="quote"] {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border: 1px solid var(--background-modifier-border);
+  border-left: 3px solid var(--interactive-accent);
+  border-radius: 8px;
+  background: var(--background-secondary);
+}
+
+.jian-annotation-doc .callout[data-callout="quote"] .callout-icon {
+  display: none;
+}
+
+.jian-annotation-doc .callout[data-callout="quote"] .callout-title {
+  padding: 0;
+  margin: 0;
+  gap: 8px;
+  font-size: var(--font-ui-small, 13px);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--text-normal);
+}
+
+.jian-annotation-doc .callout[data-callout="quote"] .callout-title-inner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 1 1 auto;
+}
+
+.jian-annotation-doc .callout[data-callout="quote"] .callout-title-inner a[href^="obsidian://jian?"] {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--text-faint);
+  text-decoration: none;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.jian-annotation-doc .callout[data-callout="quote"] .callout-title-inner a[href^="obsidian://jian?"]:hover {
+  color: var(--text-accent);
+}
+
+.jian-annotation-doc .callout[data-callout="quote"] .callout-content {
+  padding: 8px 0 0 0;
+  margin: 8px 0 0 0;
+  border-top: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-small, 13px);
+  color: var(--text-normal);
+  line-height: 1.55;
+}
+
+.jian-annotation-doc .callout[data-callout="quote"] .callout-content:empty {
+  display: none;
+}
+
+.jian-annotation-doc .callout[data-callout="quote"] .callout-content > ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.jian-annotation-doc .callout[data-callout="quote"] .callout-content > ul > li {
+  margin: 0;
+}
+
+.jian-annotation-doc .callout[data-callout="quote"] .callout-content > ul > li + li {
+  margin-top: 5px;
+}
+
+.jian-annotation-doc .callout[data-callout="quote"] .callout-content > blockquote {
+  margin: 0 0 8px 0;
+  padding: 2px 0 2px 10px;
+  border-left: 2px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller, 12px);
+}
+
+.jian-annotation-doc .callout[data-callout="quote"] .callout-content a[href^="obsidian://jian?"],
+.jian-annotation-doc .cm-line a[href^="obsidian://jian?"] {
+  color: var(--text-faint);
+  text-decoration: none;
+  font-size: 11px;
+}
+
+.jian-annotation-doc .callout[data-callout="quote"] .callout-content a[href^="obsidian://jian?"]:hover {
+  color: var(--text-accent);
+}
+
+/* Suppress theme external-link square icons on obsidian://jian links in both Reading View and Live Preview */
+.markdown-rendered.jian-annotation-doc a[href^="obsidian://jian?"].external-link,
+.markdown-rendered.jian-annotation-doc .external-link,
+.markdown-source-view.mod-cm6 .jian-annotation-doc .external-link,
+.jian-annotation-doc .markdown-source-view.mod-cm6 .external-link,
+.jian-annotation-doc a[href^="obsidian://jian?"],
+.jian-annotation-doc .external-link {
+  background-image: none;
+  padding-right: 0;
+}
+
+.markdown-rendered.jian-annotation-doc a[href^="obsidian://jian?"].external-link::after,
+.markdown-rendered.jian-annotation-doc .external-link::after,
+.markdown-source-view.mod-cm6 .jian-annotation-doc .external-link::after,
+.jian-annotation-doc .markdown-source-view.mod-cm6 .external-link::after,
+.jian-annotation-doc a[href^="obsidian://jian?"]::after,
+.jian-annotation-doc .external-link::after {
+  content: none;
+  display: none;
 }
