@@ -48,6 +48,8 @@ export interface SaveAnnotationParams {
     /** Optional caller-supplied eid for idempotent retry after a partial Tier 3 failure. */
     retryEid?: string;
   };
+  /** Allows creating an empty `###### [time]` placeholder note when opening `*.jian.md` directly in Obsidian's native editor (e.g. mobile). */
+  allowEmptyBody?: boolean;
 }
 
 export interface SaveAnnotationResult {
@@ -102,7 +104,7 @@ export class AnnotationWriteService {
    */
   async saveAnnotation(params: SaveAnnotationParams): Promise<SaveAnnotationResult> {
     const body = params.noteBody.trim();
-    if (!body) {
+    if (!body && !params.allowEmptyBody) {
       throw new Error('Annotation body cannot be empty.');
     }
 

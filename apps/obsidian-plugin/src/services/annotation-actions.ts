@@ -1,4 +1,4 @@
-import { App, MarkdownView, Notice, TFile } from 'obsidian';
+import { App, MarkdownView, Notice, Platform, TFile } from 'obsidian';
 
 import type { MarginSettings } from '../settings/types';
 import { AnnotationIndex } from './annotation-index';
@@ -146,6 +146,29 @@ export async function promptAddAnnotationForView(
     : [];
 
   const existingAnnPath = index.getFilesForSource(file.path)[0]?.filePath ?? null;
+
+  // On mobile, invoke Obsidian's native editor directly on `*.jian.md` so users get
+  // the native soft-keyboard toolbar with zero modal overlap.
+  if (Platform.isMobile) {
+    try {
+      const res = await writer.saveAnnotation({
+        sourceFile: file,
+        sourceTitle,
+        sourceMarkdown: sel.markdown,
+        selectionStartUtf16: sel.start,
+        selectionEndUtf16: sel.end,
+        noteBody: '',
+        annotationDir: settings.annotationDir,
+        allowEmptyBody: true,
+      });
+      onDidMutate();
+      await openAnnotationFileAtNote(app, res.annotationFilePath, res.noteId);
+    } catch (err: unknown) {
+      const reason = err instanceof Error ? err.message : String(err);
+      new Notice(t('notice.captureFailed', { reason }));
+    }
+    return;
+  }
 
   new AnnotationEditorModal(app, {
     mode: 'create',
@@ -353,4 +376,31 @@ export async function removeHighlightForView(
 
   new Notice(t('notice.highlightRemoved'));
   onDidMutate();
+}
+
+async function openAnnotationFileAtNote(
+  app: App,
+  annotationFilePath: string,
+  noteId: string,
+): Promise<void> {
+  await app.workspace.openLinkText(annotationFilePath, '', false);
+  const view = app.workspace.getActiveViewOfType(MarkdownView);
+  if (!view || view.file?.path !== annotationFilePath || view.getMode() !== 'source') return;
+
+  const editor = view.editor;
+  const content = editor.getValue();
+  const marker = `note=${noteId}`;
+  const idx = content.indexOf(marker);
+  if (idx === -1) return;
+
+  const headingPos = editor.offsetToPos(idx);
+  const nextLine = headingPos.line + 1;
+  if (nextLine >= editor.lineCount()) {
+    const endOfHeading = editor.getLine(headingPos.line).length;
+    editor.replaceRange('\n\n', { line: headingPos.line, ch: endOfHeading });
+    editor.setCursor({ line: headingPos.line + 2, ch: 0 });
+  } else {
+    editor.setCursor({ line: nextLine, ch: 0 });
+  }
+  editor.focus();
 }

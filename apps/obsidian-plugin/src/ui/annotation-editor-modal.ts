@@ -102,49 +102,9 @@ export class AnnotationEditorModal extends Modal {
       quoteEl.setText(preview);
     }
 
-    // Editor box: Toolbar ([B I • 1. </>] + [Edit | Preview]) + Textarea / Rendered Preview
+    // Editor box: compact header ([Edit | Preview]) + Textarea / Rendered Preview
     const editorBox = contentEl.createDiv({ cls: 'jian-ann-editor-box' });
     const toolbar = editorBox.createDiv({ cls: 'jian-ann-editor-toolbar' });
-
-    const fmtGroup = toolbar.createDiv({ cls: 'jian-ann-editor-tb-group' });
-    const fmtButtons: { label: string; title: string; cls?: string; action: () => void }[] = [
-      {
-        label: 'B',
-        title: t('annotation.modal.tbBold'),
-        cls: 'jian-ann-tb-bold',
-        action: () => this.wrapSelection('**', '**', 'text'),
-      },
-      {
-        label: 'I',
-        title: t('annotation.modal.tbItalic'),
-        cls: 'jian-ann-tb-italic',
-        action: () => this.wrapSelection('*', '*', 'text'),
-      },
-      {
-        label: '•',
-        title: t('annotation.modal.tbUl'),
-        action: () => this.prefixCurrentLine('- '),
-      },
-      {
-        label: '1.',
-        title: t('annotation.modal.tbOl'),
-        action: () => this.prefixCurrentLine('1. '),
-      },
-      {
-        label: '</>',
-        title: t('annotation.modal.tbCode'),
-        cls: 'jian-ann-tb-code',
-        action: () => this.wrapSelection('`', '`', 'code'),
-      },
-    ];
-    for (const def of fmtButtons) {
-      const btn = fmtGroup.createEl('button', {
-        cls: `clickable-icon jian-ann-tb-btn ${def.cls ?? ''}`.trim(),
-        text: def.label,
-        attr: { type: 'button', title: def.title, 'aria-label': def.title },
-      });
-      btn.addEventListener('click', () => def.action());
-    }
 
     const modeToggle = toolbar.createDiv({ cls: 'jian-tpl-mode-toggle' });
     const editTabBtn = modeToggle.createEl('button', {
@@ -289,22 +249,6 @@ export class AnnotationEditorModal extends Modal {
       textarea.value.slice(0, start) + before + selected + after + textarea.value.slice(end);
     textarea.focus();
     textarea.setSelectionRange(start + before.length, start + before.length + selected.length);
-  }
-
-  private prefixCurrentLine(prefix: string): void {
-    const textarea = this.textareaEl;
-    if (!textarea) return;
-    if (this.editorMode !== 'edit') {
-      this.editorMode = 'edit';
-      textarea.removeClass('is-hidden');
-      this.previewEl?.addClass('is-hidden');
-    }
-    const pos = textarea.selectionStart ?? textarea.value.length;
-    const lineStart = textarea.value.lastIndexOf('\n', pos - 1) + 1;
-    textarea.value =
-      textarea.value.slice(0, lineStart) + prefix + textarea.value.slice(lineStart);
-    textarea.focus();
-    textarea.setSelectionRange(pos + prefix.length, pos + prefix.length);
   }
 
   private tryContinueList(textarea: HTMLTextAreaElement): boolean {

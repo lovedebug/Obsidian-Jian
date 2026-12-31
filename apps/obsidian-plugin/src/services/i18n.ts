@@ -146,11 +146,6 @@ const EN = {
   'annotation.modal.editTab': 'Edit',
   'annotation.modal.previewTab': 'Preview',
   'annotation.modal.openDoc': 'Edit in note ↗',
-  'annotation.modal.tbBold': 'Bold (Ctrl/Cmd+B)',
-  'annotation.modal.tbItalic': 'Italic (Ctrl/Cmd+I)',
-  'annotation.modal.tbUl': 'Bullet list',
-  'annotation.modal.tbOl': 'Numbered list',
-  'annotation.modal.tbCode': 'Inline code',
   'annotation.modal.previewEmpty': '(Empty)',
 
   'annotation.panel.title': 'Jian annotations',
@@ -340,11 +335,6 @@ const ZH: Record<TranslationKey, string> = {
   'annotation.modal.editTab': '编辑',
   'annotation.modal.previewTab': '预览',
   'annotation.modal.openDoc': '在批注文档中编辑 ↗',
-  'annotation.modal.tbBold': '加粗 (Ctrl/Cmd+B)',
-  'annotation.modal.tbItalic': '斜体 (Ctrl/Cmd+I)',
-  'annotation.modal.tbUl': '无序列表',
-  'annotation.modal.tbOl': '有序列表',
-  'annotation.modal.tbCode': '行内代码',
   'annotation.modal.previewEmpty': '（空内容）',
 
   'annotation.panel.title': '笺 · 批注',
