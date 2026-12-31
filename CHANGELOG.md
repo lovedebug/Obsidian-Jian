@@ -4,20 +4,48 @@ All notable changes to **Jian (笺)** will be documented in this file.
 
 ## [2.0.0] - 2026-12-31
 
-### Added
-- **Local-First Annotations (`*.jian.md`)**: Attach multiple Markdown notes (supporting multi-paragraph prose, lists, and fenced code blocks) to any single- or cross-paragraph highlight. Notes are stored cleanly in `Annotations/<Note Name>.jian.md` using a comment-free, one-highlight-per-Callout-card layout (`> [!quote]`) with two-way `obsidian://jian` jump-back links.
-- **Draggable Desktop Thread Popover & Native Mobile Editing**: Click any annotation badge beside a highlight or excerpt to view, add, edit, or delete notes inline in a draggable floating thread card on desktop; on mobile, creating a note jumps straight into Obsidian's native Markdown editor at the exact note line.
-- **Context Menu & Highlight Management**: Added "Add annotation" to both Editing and Reading View right-click menus, plus one-click "Remove highlight" and "Remove highlight & delete annotations" actions.
-- **Cross-Note Excerpt Badge Linking**: Excerpts written to Daily Notes or any target note automatically display live annotation count badges that open the full annotation thread in place.
-- **Redesigned Excerpt Presets, Badge Styles & Live Settings Preview**: Built-in 3 excerpt presets ("Minimal inline", "Blockquote", "Callout card" with `{{section_link}}` support) plus customizable templates with a `[Preview | Source]` real-rendered preview in Settings, and 3 selectable annotation badge styles (Soft pill, Minimal dot, Inline text).
+> **Jian (笺) 2.0 — 全新本地优先批注系统、原生 CodeMirror 6 微标引擎与批量重定位性能飞跃**
+>
+> **Jian (笺) 2.0 — Local-First Annotations, Native CodeMirror 6 Badges & Single-Pass Batch Relocation**
 
-### Performance
-- **Single-Pass Rust/WASM Batch Relocation**: Replaced per-highlight repeated full-document scans with a single-pass batch relocation algorithm in `jian-core`, dramatically reducing relocation and indexing overhead on long notes.
-- **Native CodeMirror 6 Inline Widget Badges**: Migrated Live Preview badges from absolute DOM overlays to CM6 `ViewPlugin` + `Decoration.widget`, eliminating scroll/resize relayout jitter, fullscreen drift, and text overlap.
-- **Incremental In-Memory Annotation Index**: Maintains `AnnotationIndex` incrementally on `Vault` file events without re-reading untouched annotation files from disk, and fixes inline Markdown normalization (bold/italic/code/links inside `==...==`) for accurate badge matching.
+---
 
-### Changed
-- **Breaking (Pre-release `*.jian.md` Format)**: Finalized `*.jian.md` on the clean Callout-card format without HTML comments. Any early pre-release test `*.jian.md` files should be regenerated; all V1 Daily Note / target note excerpt links remain fully compatible.
+### 🇨🇳 中文更新说明
+
+#### ✨ 全新功能
+- 📝 **本地优先批注系统（`*.jian.md`）**：为任意单段或跨段高亮添加多条独立 Markdown 批注（完整支持多段落、有序/无序列表与围栏代码块）。批注集中存储在 `Annotations/<笔记名>.jian.md`，采用**「一高亮一原生 Callout 卡片」**零注释排版，原文与批注支持双向一键回跳。
+- 💬 **桌面端可拖动批注浮层 + 移动端原生编辑**：点击高亮或摘录旁的批注微标，桌面端原地展开可拖动线程卡片，随时浏览、新增、编辑或删除全部历史批注；手机端新建批注直连 Obsidian 原生编辑器，自动定位到当前批注行。
+- 🖱️ **更顺手的多入口操作**：编辑与阅读视图右键菜单均新增「添加批注」入口；支持一键「取消高亮」或「取消高亮并删除批注」。
+- 🔗 **跨笔记摘录与批注联动**：写入日记或指定目标笔记的摘录旁也会自动展示批注微标，点击即可跨文件直达完整批注线程。
+- 🎨 **全新摘录模板预设与设置页实时预览**：内置 3 套即用预设（极简行尾、引用块、Callout 卡片，支持 `{{section_link}}` 章节回链）与可折叠自定义模板，设置页配备 **`[预览 | 源码]`** 真实渲染切换；新增 3 种批注微标外观（居中柔和胶囊 / 极简圆章 / 融入文字）。
+
+#### ⚡ 性能优化
+- 🚀 **Rust/WASM 单次扫描批量选段重定位（Batch Relocation）**：重构底层定位算法，以单次全文扫描替代逐高亮重复遍历，大幅降低长文档重定位与索引重建开销。
+- 🧩 **原生 CodeMirror 6 行内 Widget 渲染**：编辑/实时预览模式改用 CM6 `ViewPlugin` + `Decoration.widget` 直接在文本流内渲染批注微标，彻底消除滚动重排卡顿、全屏/缩放漂移与遮挡正文问题。
+- 🧠 **纯内存增量索引与行内格式精准匹配**：基于 `Vault` 文件事件增量维护 `AnnotationIndex`，免去重复全量磁盘读取；修复 `==**加粗**==` 等行内 Markdown 高亮漏显批注微标的问题。
+
+#### ⚠️ 升级与格式说明
+- 正式版 `*.jian.md` 已定型为无 HTML 注释的原生 Callout 卡片格式；早期内测阶段生成的草稿 `*.jian.md` 文件建议清理后重新批注生成。
+- V1 已有的日记/笔记摘录链接保持 100% 兼容。
+
+---
+
+### 🇬🇧 English Release Notes
+
+#### ✨ New Features
+- 📝 **Local-First Annotations (`*.jian.md`)**: Attach multiple Markdown notes (multi-paragraph prose, nested lists, and fenced code blocks) to any single- or cross-paragraph highlight. Stored cleanly in `Annotations/<Note Name>.jian.md` as comment-free, **one-highlight-per-Callout cards** (`> [!quote]`) with two-way `obsidian://jian` jump-back links.
+- 💬 **Draggable Desktop Thread Popover & Native Mobile Editing**: Click any annotation badge beside a highlight or excerpt to view, add, edit, or delete notes inline in a draggable floating thread card on desktop; on mobile, adding a note jumps straight into Obsidian's native Markdown editor at the exact note line.
+- 🖱️ **Streamlined Menus & Highlight Lifecycle**: Added "Add annotation" to both Editing and Reading View context menus, plus one-click "Remove highlight" and "Remove highlight & delete annotations" actions.
+- 🔗 **Cross-Note Excerpt Badge Linking**: Excerpts in your Daily Note or any target note automatically display live annotation count badges that open the full thread in place.
+- 🎨 **Redesigned Excerpt Presets, Badge Styles & Live Settings Preview**: 3 built-in excerpt presets (Minimal inline, Blockquote, Callout card with `{{section_link}}`) plus customizable templates with a **`[Preview | Source]`** live-rendered preview in Settings, and 3 selectable badge styles (Soft pill, Minimal dot, Inline text).
+
+#### ⚡ Performance Improvements
+- 🚀 **Single-Pass Rust/WASM Batch Relocation**: Replaced repeated per-highlight full-document scans with a single-pass batch relocation engine in `jian-core`, significantly cutting relocation and indexing overhead on long notes.
+- 🧩 **Native CodeMirror 6 Inline Widget Badges**: Migrated Live Preview badges from absolute DOM overlays to CM6 `ViewPlugin` + `Decoration.widget`, eliminating scroll/resize relayout jitter, fullscreen drift, and text overlap.
+- 🧠 **Incremental In-Memory Index & Inline Markdown Matching**: Incrementally updates `AnnotationIndex` on `Vault` file events without redundant disk reads, and normalizes inline Markdown (`==**bold**==`, italic, code, links) so badges match reliably.
+
+#### ⚠️ Upgrade & Migration Notes
+- Finalized `*.jian.md` on the comment-free Callout-card format. Early pre-release draft `*.jian.md` files should be recreated; all V1 Daily Note and target note excerpt links remain 100% compatible.
 
 ## [0.1.5] - 2026-12-24
 
