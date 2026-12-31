@@ -539,6 +539,19 @@ function createDomBadge(
   return badge;
 }
 
-function normalizeInlineText(text: string): string {
-  return text.replace(/\s+/g, ' ').trim();
+export function normalizeInlineText(text: string): string {
+  return text
+    .replace(/!?\[\[[^\]|]+\|([^\]]+)\]\]/g, '$1')
+    .replace(/!?\[\[([^\]]+)\]\]/g, '$1')
+    .replace(/!?\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\*\*\*([\s\S]+?)\*\*\*/g, '$1')
+    .replace(/\*\*([\s\S]+?)\*\*/g, '$1')
+    .replace(/__([\s\S]+?)__/g, '$1')
+    .replace(/~~([\s\S]+?)~~/g, '$1')
+    .replace(/==([\s\S]+?)==/g, '$1')
+    .replace(/(^|[^\w])\*([^*\n]+)\*(?=[^\w]|$)/g, '$1$2')
+    .replace(/(^|[^\w])_([^_\n]+)_(?=[^\w]|$)/g, '$1$2')
+    .replace(/\s+/g, ' ')
+    .trim();
 }

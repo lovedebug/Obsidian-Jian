@@ -79,7 +79,7 @@ describe('Annotation blockquote relocation and clickable note timestamp URI', ()
 
     const md = await serializeAnnotationDocWasm(doc);
     expect(md).toContain(
-      '[2026-12-30 16:22](<obsidian://jian?note=n-261230-nt001&file=Clippings%2FBoris.md&sid=s-261230-bq001&',
+      '[12-30 16:22](<obsidian://jian?note=n-261230-nt001&file=Clippings%2FBoris.md&sid=s-261230-bq001&',
     );
 
     const parsed = await parseAnnotationDocWasm(md);

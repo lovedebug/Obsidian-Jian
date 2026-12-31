@@ -48,7 +48,7 @@ export interface SaveAnnotationParams {
     /** Optional caller-supplied eid for idempotent retry after a partial Tier 3 failure. */
     retryEid?: string;
   };
-  /** Allows creating an empty `###### [time]` placeholder note when opening `*.jian.md` directly in Obsidian's native editor (e.g. mobile). */
+  /** Allows creating an empty `> -  · [time]` placeholder note when opening `*.jian.md` directly in Obsidian's native editor (e.g. mobile). */
   allowEmptyBody?: boolean;
 }
 

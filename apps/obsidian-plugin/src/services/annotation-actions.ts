@@ -321,14 +321,20 @@ async function openAnnotationFileAtNote(
   const idx = content.indexOf(marker);
   if (idx === -1) return;
 
-  const headingPos = editor.offsetToPos(idx);
-  const nextLine = headingPos.line + 1;
-  if (nextLine >= editor.lineCount()) {
-    const endOfHeading = editor.getLine(headingPos.line).length;
-    editor.replaceRange('\n\n', { line: headingPos.line, ch: endOfHeading });
-    editor.setCursor({ line: headingPos.line + 2, ch: 0 });
+  const notePos = editor.offsetToPos(idx);
+  const lineText = editor.getLine(notePos.line);
+  if (lineText.startsWith('> - ')) {
+    const sepIdx = lineText.indexOf(' · [');
+    const linkIdx = lineText.indexOf('](<obsidian://jian?note=');
+    if (sepIdx >= 4) {
+      editor.setCursor({ line: notePos.line, ch: sepIdx });
+    } else if (linkIdx > 0) {
+      editor.setCursor({ line: notePos.line, ch: 4 });
+    } else {
+      editor.setCursor({ line: notePos.line, ch: lineText.length });
+    }
   } else {
-    editor.setCursor({ line: nextLine, ch: 0 });
+    editor.setCursor({ line: notePos.line, ch: lineText.length });
   }
   editor.focus();
 }

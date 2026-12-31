@@ -8,10 +8,11 @@ use crate::annotation::{
 };
 use crate::{build_jian_protocol_uri_with_ids, parse_jian_protocol_uri, strip_md_extension};
 
-fn format_note_heading_time(created: &str) -> String {
+fn format_note_compact_time(created: &str) -> String {
     let trimmed = created.trim();
+    // "2026-12-31T12:20:00+08:00" -> "12-31 12:20"
     if trimmed.len() >= 16 && (trimmed.as_bytes()[10] == b'T' || trimmed.as_bytes()[10] == b' ') {
-        return format!("{} {}", &trimmed[..10], &trimmed[11..16]);
+        return format!("{} {}", &trimmed[5..10], &trimmed[11..16]);
     }
     if trimmed.is_empty() {
         "批注".to_string()
@@ -24,6 +25,59 @@ fn default_source_title(source_path: &str) -> String {
     let norm = normalize_vault_path(source_path);
     let basename = norm.rsplit('/').next().unwrap_or(&norm);
     strip_md_extension(basename).to_string()
+}
+
+fn build_callout_header_excerpt(exact: &str) -> (String, bool) {
+    let trimmed = exact.trim();
+    let is_multiline = trimmed.contains('\n');
+    let char_count = trimmed.chars().count();
+    if !is_multiline && char_count <= 140 {
+        return (trimmed.to_string(), false);
+    }
+    let first_line = trimmed
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty())
+        .unwrap_or("");
+    let mut summary = String::new();
+    for (idx, ch) in first_line.chars().enumerate() {
+        if idx >= 60 {
+            summary.push('…');
+            break;
+        }
+        summary.push(ch);
+    }
+    if !summary.ends_with('…') && is_multiline {
+        summary.push('…');
+    }
+    (summary, true)
+}
+
+fn starts_with_block_syntax(line: &str) -> bool {
+    let t = line.trim_start();
+    if t.is_empty() {
+        return false;
+    }
+    if t.starts_with("- ")
+        || t.starts_with("* ")
+        || t.starts_with("+ ")
+        || t.starts_with("> ")
+        || t == ">"
+        || t.starts_with("```")
+        || t.starts_with("~~~")
+        || t.starts_with('#')
+    {
+        return true;
+    }
+    // Ordered list marker like "1. " or "12) "
+    let digits = t.bytes().take_while(|b| b.is_ascii_digit()).count();
+    if digits > 0 {
+        let rest = &t[digits..];
+        if rest.starts_with(". ") || rest.starts_with(") ") {
+            return true;
+        }
+    }
+    false
 }
 
 fn build_anchor_uri(source_path: &str, group: &SelectionGroup) -> Result<String, AnnotationParseError> {
@@ -75,8 +129,9 @@ fn build_note_meta_uri(source_path: &str, sid: &str, note: &AnnotationNote) -> S
     )
 }
 
-/// Serializes an `AnnotationDocument` into Scheme A Markdown:
-/// `> [!quote] [↗](<obsidian://jian?...>)` callout cards + top-level `###### [time](<...>)` notes.
+/// Serializes an `AnnotationDocument` into Scheme 1 Callout-card Markdown:
+/// One `> [!quote] <excerpt> [↗](<obsidian://jian?...>)` card per highlight,
+/// with all notes as compact `> - <note> · [MM-DD HH:mm](<obsidian://jian?note=...>)` items inside.
 pub fn serialize_annotation_document(
     doc: &AnnotationDocument,
 ) -> Result<String, AnnotationParseError> {
@@ -148,26 +203,58 @@ pub fn serialize_annotation_document(
     for group in &doc.groups {
         out.push('\n');
         let anchor_uri = build_anchor_uri(&norm_source_path, group)?;
-        out.push_str(&format!("> [!quote] [↗](<{anchor_uri}>)\n"));
+        let (header_excerpt, needs_nested_quote) = build_callout_header_excerpt(&group.exact);
+        if header_excerpt.is_empty() {
+            out.push_str(&format!("> [!quote] [↗](<{anchor_uri}>)\n"));
+        } else {
+            out.push_str(&format!("> [!quote] {header_excerpt} [↗](<{anchor_uri}>)\n"));
+        }
 
-        for line in group.exact.split('\n') {
-            if line.is_empty() {
+        if needs_nested_quote {
+            for line in group.exact.split('\n') {
+                if line.is_empty() {
+                    out.push_str("> >\n");
+                } else {
+                    out.push_str(&format!("> > {line}\n"));
+                }
+            }
+            if !group.notes.is_empty() {
                 out.push_str(">\n");
-            } else {
-                out.push_str(&format!("> {line}\n"));
             }
         }
 
         for note in &group.notes {
-            let time_label = format_note_heading_time(&note.created);
+            let time_label = format_note_compact_time(&note.created);
             let note_uri = build_note_meta_uri(&norm_source_path, &group.sid, note);
-            out.push_str(&format!("\n###### [{time_label}](<{note_uri}>)\n"));
-
             let body_trimmed = note.body.trim_end_matches(&['\r', '\n'][..]);
-            if !body_trimmed.is_empty() {
-                out.push('\n');
-                out.push_str(body_trimmed);
-                out.push('\n');
+
+            if body_trimmed.is_empty() {
+                out.push_str(&format!("> -  · [{time_label}](<{note_uri}>)\n"));
+                continue;
+            }
+
+            let body_lines: Vec<&str> = body_trimmed.split('\n').collect();
+            let first = body_lines[0];
+
+            if starts_with_block_syntax(first) {
+                // Keep block constructs (lists, code blocks, quotes, headings) intact on indented lines
+                out.push_str(&format!("> - [{time_label}](<{note_uri}>)\n"));
+                for line in &body_lines {
+                    if line.is_empty() {
+                        out.push_str(">\n");
+                    } else {
+                        out.push_str(&format!(">   {line}\n"));
+                    }
+                }
+            } else {
+                out.push_str(&format!("> - {first} · [{time_label}](<{note_uri}>)\n"));
+                for line in body_lines.iter().skip(1) {
+                    if line.is_empty() {
+                        out.push_str(">\n");
+                    } else {
+                        out.push_str(&format!(">   {line}\n"));
+                    }
+                }
             }
         }
     }
@@ -204,7 +291,18 @@ fn unquote_yaml_scalar(raw: &str) -> String {
     trimmed.to_string()
 }
 
-/// Parses a Scheme A `*.jian.md` file into a structured `AnnotationDocument`.
+/// Strips one outer blockquote marker (`>` or `> `) from a Callout line.
+fn strip_callout_prefix(raw_line: &str) -> Option<&str> {
+    if let Some(rest) = raw_line.strip_prefix("> ") {
+        Some(rest)
+    } else if raw_line == ">" {
+        Some("")
+    } else {
+        None
+    }
+}
+
+/// Parses a Scheme 1 Callout-card `*.jian.md` file into a structured `AnnotationDocument`.
 pub fn parse_annotation_document(markdown: &str) -> Result<AnnotationDocument, AnnotationParseError> {
     let stripped = markdown.strip_prefix('\u{feff}').unwrap_or(markdown);
     let normalized = stripped.replace("\r\n", "\n");
@@ -268,13 +366,12 @@ pub fn parse_annotation_document(markdown: &str) -> Result<AnnotationDocument, A
     let source_title = default_source_title(&src_path);
     let mut groups: Vec<SelectionGroup> = Vec::new();
     let mut current_group: Option<SelectionGroup> = None;
-    let mut current_quote_lines: Vec<String> = Vec::new();
+    let mut fallback_quote_lines: Vec<String> = Vec::new();
 
     struct ActiveNote {
         id: String,
         created: String,
         updated: String,
-        skip_leading_blank: bool,
         lines: Vec<String>,
     }
 
@@ -301,7 +398,7 @@ pub fn parse_annotation_document(markdown: &str) -> Result<AnnotationDocument, A
                        note_slot: &mut Option<ActiveNote>| {
         if let Some(mut g) = group_slot.take() {
             flush_note(&mut g, note_slot);
-            if !quote_lines.is_empty() {
+            if g.exact.is_empty() && !quote_lines.is_empty() {
                 g.exact = quote_lines.join("\n");
             }
             quote_lines.clear();
@@ -314,27 +411,32 @@ pub fn parse_annotation_document(markdown: &str) -> Result<AnnotationDocument, A
 
         // Track fenced code blocks inside note bodies so pseudo-headers inside code are never split
         if let Some(ref mut note) = current_note {
-            if let Some((fence_ch, fence_len)) = active_fence {
-                note.skip_leading_blank = false;
-                note.lines.push(raw_line.to_string());
-                if is_closing_fence(raw_line, fence_ch, fence_len) {
-                    active_fence = None;
+            if let Some(inner) = strip_callout_prefix(raw_line) {
+                let unindented = inner
+                    .strip_prefix("  ")
+                    .or_else(|| inner.strip_prefix(' '))
+                    .unwrap_or(inner);
+                if let Some((fence_ch, fence_len)) = active_fence {
+                    note.lines.push(unindented.to_string());
+                    if is_closing_fence(unindented, fence_ch, fence_len) {
+                        active_fence = None;
+                    }
+                    continue;
+                } else if let Some(opening) = detect_opening_fence(unindented) {
+                    active_fence = Some(opening);
+                    note.lines.push(unindented.to_string());
+                    continue;
                 }
-                continue;
-            } else if let Some(opening) = detect_opening_fence(raw_line) {
-                note.skip_leading_blank = false;
-                active_fence = Some(opening);
-                note.lines.push(raw_line.to_string());
-                continue;
             }
         }
 
-        // Selection group callout header: `> [!quote] [↗](<obsidian://jian?...>)`
+        // Selection group Callout header: `> [!quote] <excerpt> [↗](<obsidian://jian?...>)`
         if raw_line.trim_start().starts_with("> [!quote]") {
+            active_fence = None;
             flush_group(
                 &mut groups,
                 &mut current_group,
-                &mut current_quote_lines,
+                &mut fallback_quote_lines,
                 &mut current_note,
             );
             let mut new_group = SelectionGroup {
@@ -356,45 +458,55 @@ pub fn parse_annotation_document(markdown: &str) -> Result<AnnotationDocument, A
             continue;
         };
 
-        // Quote lines before notes begin
-        if current_note.is_none() {
-            if let Some(rest) = raw_line.strip_prefix("> ") {
-                current_quote_lines.push(rest.to_string());
-                continue;
-            } else if raw_line == ">" {
-                current_quote_lines.push(String::new());
+        let Some(inner) = strip_callout_prefix(raw_line) else {
+            // Blank line or non-callout line ends the current callout card's active note
+            if raw_line.trim().is_empty() {
                 continue;
             }
-        }
+            continue;
+        };
 
-        // Note header: `###### [YYYY-MM-DD HH:mm](<obsidian://jian?note=...>)`
-        if let Some(h6_rest) = raw_line.strip_prefix("###### ") {
-            if h6_rest.contains("obsidian://jian?") {
+        // Note item line inside Callout: `- <text> · [MM-DD HH:mm](<obsidian://jian?note=...>)`
+        // or `- [MM-DD HH:mm](<obsidian://jian?note=...>)`
+        if let Some(item_rest) = inner.strip_prefix("- ") {
+            if item_rest.contains("obsidian://jian?note=") {
                 flush_note(group, &mut current_note);
-                let (note_id, created, updated) = parse_note_header_uri(h6_rest, line_no)?;
+                let (note_id, created, updated) = parse_note_header_uri(item_rest, line_no)?;
+                let first_line = extract_note_first_line_before_link(item_rest);
+                let mut note_lines = Vec::new();
+                if !first_line.is_empty() {
+                    note_lines.push(first_line);
+                }
                 current_note = Some(ActiveNote {
                     id: note_id,
                     created,
                     updated,
-                    skip_leading_blank: true,
-                    lines: Vec::new(),
+                    lines: note_lines,
                 });
                 continue;
             }
         }
 
-        // Body lines inside current note
-        if let Some(ref mut note) = current_note {
-            if note.skip_leading_blank {
-                note.skip_leading_blank = false;
-                if raw_line.trim().is_empty() {
-                    continue;
-                }
+        // Nested quote lines (`> > ...`) before notes begin (fallback if URI had no quote JSON)
+        if current_note.is_none() {
+            if let Some(nested) = inner.strip_prefix("> ") {
+                fallback_quote_lines.push(nested.to_string());
+            } else if inner == ">" {
+                fallback_quote_lines.push(String::new());
             }
-            if raw_line.trim().is_empty() {
+            continue;
+        }
+
+        // Continuation lines inside the current note
+        if let Some(ref mut note) = current_note {
+            if inner.trim().is_empty() {
                 note.lines.push(String::new());
             } else {
-                note.lines.push(raw_line.to_string());
+                let unindented = inner
+                    .strip_prefix("  ")
+                    .or_else(|| inner.strip_prefix(' '))
+                    .unwrap_or(inner);
+                note.lines.push(unindented.to_string());
             }
         }
     }
@@ -402,7 +514,7 @@ pub fn parse_annotation_document(markdown: &str) -> Result<AnnotationDocument, A
     flush_group(
         &mut groups,
         &mut current_group,
-        &mut current_quote_lines,
+        &mut fallback_quote_lines,
         &mut current_note,
     );
 
@@ -413,6 +525,25 @@ pub fn parse_annotation_document(markdown: &str) -> Result<AnnotationDocument, A
         source_title,
         groups,
     })
+}
+
+/// Extracts the visible note text before the trailing `[time](<obsidian://jian?note=...>)` link.
+fn extract_note_first_line_before_link(item_rest: &str) -> String {
+    let Some(uri_idx) = item_rest.find("obsidian://jian?note=") else {
+        return item_rest.trim().to_string();
+    };
+    let before_uri = &item_rest[..uri_idx];
+    // Find the opening `[` of `[MM-DD HH:mm](<obsidian://jian?note=...>)`
+    let link_start = before_uri
+        .rfind("](")
+        .and_then(|close_bracket| before_uri[..close_bracket].rfind('['))
+        .unwrap_or(uri_idx);
+    let prefix = item_rest[..link_start].trim_end();
+    let without_sep = prefix
+        .strip_suffix('·')
+        .map(str::trim_end)
+        .unwrap_or(prefix);
+    without_sep.to_string()
 }
 
 fn apply_anchor_uri_to_group(
@@ -459,13 +590,13 @@ fn apply_anchor_uri_to_group(
 }
 
 fn parse_note_header_uri(
-    h6_rest: &str,
+    item_rest: &str,
     line_no: usize,
 ) -> Result<(String, String, String), AnnotationParseError> {
-    let uri = extract_obsidian_jian_uri(h6_rest).ok_or_else(|| {
+    let uri = extract_obsidian_jian_uri(item_rest).ok_or_else(|| {
         AnnotationParseError::CorruptSyntax {
             line: line_no,
-            message: "note header missing obsidian://jian?note=... metadata link".into(),
+            message: "note item missing obsidian://jian?note=... metadata link".into(),
         }
     })?;
     let note_id = extract_query_param(uri, "note").ok_or_else(|| {
@@ -586,49 +717,75 @@ mod tests {
     use super::*;
 
     #[test]
-    fn round_trips_callout_and_h6_format_with_lists_and_code_blocks() {
+    fn round_trips_callout_card_format_with_lists_code_blocks_and_empty_notes() {
         let doc = AnnotationDocument {
             version: ANNOTATION_PROTOCOL_VERSION,
             source_path: "阅读/深度工作.md".into(),
             source_tag: "k7m2".into(),
             source_title: "深度工作".into(),
-            groups: vec![SelectionGroup {
-                sid: "s-261230-k7m2a".into(),
-                exact: "深度工作需要刻意练习。\n\n否则难以持续产出。".into(),
-                prefix: "第一章 | 注释测试 --> 前文".into(),
-                suffix: "后文, 包含 @ 与 \"引号\"".into(),
-                excerpts: vec![ExcerptRef {
-                    eid: "e-261230-9p4xm".into(),
-                    target_path: "日记/2026-12-30, 周三.md".into(),
-                    snapshot_hint: Some("深度工作需要刻意练习".into()),
-                }],
-                orphaned: false,
-                archived: false,
-                notes: vec![
-                    AnnotationNote {
-                        id: "n-261230-3q8vn".into(),
-                        created: "2026-12-30T10:15:00+09:00".into(),
-                        updated: "2026-12-30T10:20:00+09:00".into(),
-                        body: "第一段想法。\n\n1. tet\n2. test\n\n```ts\n> [!quote] 伪选段\n###### 伪批注\n```"
-                            .into(),
-                    },
-                    AnnotationNote {
-                        id: "n-261230-8k2pq".into(),
-                        created: "2026-12-30T11:00:00+09:00".into(),
-                        updated: "2026-12-30T11:00:00+09:00".into(),
-                        body: "1. 第一条\n2. 第二条".into(),
-                    },
-                ],
-            }],
+            groups: vec![
+                SelectionGroup {
+                    sid: "s-261230-k7m2a".into(),
+                    exact: "深度工作需要刻意练习。\n\n否则难以持续产出。".into(),
+                    prefix: "第一章 | 注释测试 --> 前文".into(),
+                    suffix: "后文, 包含 @ 与 \"引号\"".into(),
+                    excerpts: vec![ExcerptRef {
+                        eid: "e-261230-9p4xm".into(),
+                        target_path: "日记/2026-12-30, 周三.md".into(),
+                        snapshot_hint: Some("深度工作需要刻意练习".into()),
+                    }],
+                    orphaned: false,
+                    archived: false,
+                    notes: vec![
+                        AnnotationNote {
+                            id: "n-261230-3q8vn".into(),
+                            created: "2026-12-30T10:15:00+09:00".into(),
+                            updated: "2026-12-30T10:20:00+09:00".into(),
+                            body: "第一段想法。\n\n1. tet\n2. test\n\n```ts\n> [!quote] 伪选段\n- 伪批注 · [12-30 10:15](<obsidian://jian?note=n-261230-fake1>)\n```"
+                                .into(),
+                        },
+                        AnnotationNote {
+                            id: "n-261230-8k2pq".into(),
+                            created: "2026-12-30T11:00:00+09:00".into(),
+                            updated: "2026-12-30T11:00:00+09:00".into(),
+                            body: "1. 第一条\n2. 第二条".into(),
+                        },
+                    ],
+                },
+                SelectionGroup {
+                    sid: "s-261230-m3p9q".into(),
+                    exact: "Harness 是一项需要持续归属与演进的活资产".into(),
+                    prefix: String::new(),
+                    suffix: String::new(),
+                    excerpts: Vec::new(),
+                    orphaned: false,
+                    archived: false,
+                    notes: vec![
+                        AnnotationNote {
+                            id: "n-261230-aa11b".into(),
+                            created: "2026-12-31T12:20:00+08:00".into(),
+                            updated: "2026-12-31T12:20:00+08:00".into(),
+                            body: "参考 [文档](https://example.com) 落地".into(),
+                        },
+                        AnnotationNote {
+                            id: "n-261230-cc22d".into(),
+                            created: "2026-12-31T12:25:00+08:00".into(),
+                            updated: "2026-12-31T12:25:00+08:00".into(),
+                            body: String::new(),
+                        },
+                    ],
+                },
+            ],
         };
 
         let serialized = serialize_annotation_document(&doc).unwrap();
         assert!(!serialized.contains("<!--"));
-        assert!(!serialized.contains("## [s-261230-k7m2a]"));
-        assert!(!serialized.contains("1. 1."));
-        assert!(serialized.contains("> [!quote] [↗](<obsidian://jian?"));
-        assert!(serialized.contains("###### [2026-12-30 10:15](<obsidian://jian?note=n-261230-3q8vn"));
-        assert!(serialized.contains("\n1. 第一条\n2. 第二条\n"));
+        assert!(!serialized.contains("###### "));
+        assert!(serialized.contains("> [!quote] Harness 是一项需要持续归属与演进的活资产 [↗](<obsidian://jian?"));
+        assert!(serialized.contains("> - 第一段想法。 · [12-30 10:15](<obsidian://jian?note=n-261230-3q8vn"));
+        assert!(serialized.contains("> - [12-30 11:00](<obsidian://jian?note=n-261230-8k2pq"));
+        assert!(serialized.contains(">   1. 第一条\n>   2. 第二条\n"));
+        assert!(serialized.contains("> - 参考 [文档](https://example.com) 落地 · [12-31 12:20](<obsidian://jian?note=n-261230-aa11b"));
 
         let parsed = parse_annotation_document(&serialized).unwrap();
         assert_eq!(parsed, doc);
@@ -646,7 +803,7 @@ mod tests {
             ),
             Err(AnnotationParseError::UnsupportedVersion(99))
         );
-        let corrupt = "---\njian_annotation_version: 1\nsource_path: a.md\nsource_tag: k7m2\n---\n\n> [!quote] [↗](<obsidian://jian?sid=bad-sid>)\n> 原句\n";
+        let corrupt = "---\njian_annotation_version: 1\nsource_path: a.md\nsource_tag: k7m2\n---\n\n> [!quote] 原句 [↗](<obsidian://jian?sid=bad-sid>)\n";
         assert!(matches!(
             parse_annotation_document(corrupt),
             Err(AnnotationParseError::CorruptSyntax { .. })

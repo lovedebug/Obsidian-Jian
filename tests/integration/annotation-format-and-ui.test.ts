@@ -13,7 +13,10 @@ import {
   parseAnnotationDocWasm,
   serializeAnnotationDocWasm,
 } from '../../apps/obsidian-plugin/src/services/wasm-bridge';
-import { refreshEditorAnnotationBadges } from '../../apps/obsidian-plugin/src/ui/annotation-badges';
+import {
+  normalizeInlineText,
+  refreshEditorAnnotationBadges,
+} from '../../apps/obsidian-plugin/src/ui/annotation-badges';
 import { HighlightPopoverController } from '../../apps/obsidian-plugin/src/ui/highlight-popover';
 import { DEFAULT_SETTINGS } from '../../apps/obsidian-plugin/src/settings/types';
 
@@ -112,11 +115,21 @@ describe('comment-free URI format, document-order insertion, overlay badges, and
     expect(md).not.toContain('<!--');
     expect(md).not.toContain('> — [↗ 定位原文]');
     expect(md).not.toContain('## [s-261230-mio7q]');
-    expect(md).toContain('> [!quote] [↗](<obsidian://jian?');
-    expect(md).toContain('###### [2026-12-30 15:42](<obsidian://jian?note=n-261230-mixav');
+    expect(md).not.toContain('###### ');
+    expect(md).toContain(
+      '> [!quote] 距我上次分享自己怎么用 Claude Code，已经发生了很多变化。 [↗](<obsidian://jian?',
+    );
+    expect(md).toContain('> - 我认同这种方式 · [12-30 15:42](<obsidian://jian?note=n-261230-mixav');
 
     const parsed = await parseAnnotationDocWasm(md);
     expect(parsed).toEqual(doc);
+  });
+
+  it('normalizes inline Markdown formatting inside highlights so bold/code/link highlights match badges', () => {
+    expect(normalizeInlineText('**企业级 Harness**')).toBe('企业级 Harness');
+    expect(normalizeInlineText('*italic* and `code` and ~~strike~~')).toBe('italic and code and strike');
+    expect(normalizeInlineText('[[Note|别名]]与[外链](https://example.com)')).toBe('别名与外链');
+    expect(normalizeInlineText('foo_bar_baz')).toBe('foo_bar_baz');
   });
 
   it('inserts newly created selection groups in source document order without shuffling existing groups', async () => {
