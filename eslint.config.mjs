@@ -12,9 +12,10 @@ export default tseslint.config(
       'main.js',
     ],
   },
+  // Apply official Obsidian rules to plugin source & metadata files (keep per-file language/files intact)
   ...obsidianmd.configs.recommended.map((config) => ({
     ...config,
-    files: ['apps/obsidian-plugin/src/**/*.ts'],
+    ignores: [...(config.ignores ?? []), 'tests/**'],
   })),
   {
     files: ['apps/obsidian-plugin/src/**/*.ts'],

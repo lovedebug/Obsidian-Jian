@@ -300,9 +300,7 @@ export function refreshEditorAnnotationBadges(
 
   let overlay = scroller.querySelector<HTMLElement>(':scope > .jian-ann-overlay');
   if (!overlay) {
-    overlay = scroller.ownerDocument.createElement('div');
-    overlay.className = 'jian-ann-overlay';
-    scroller.appendChild(overlay);
+    overlay = scroller.createDiv({ cls: 'jian-ann-overlay' });
   }
   overlay.replaceChildren();
 
@@ -484,34 +482,21 @@ export function createBadgeElement(
   count: number,
   badgeStyle: AnnotationBadgeStyle = 'pill',
 ): HTMLElement {
-  const badge = document.createElement('span');
-  badge.className = `jian-ann-badge jian-ann-badge-${badgeStyle}`;
-  badge.setAttribute('aria-label', t('badge.textCount', { count: String(count) }));
-  badge.setAttribute('title', t('badge.textCount', { count: String(count) }));
+  const label = t('badge.textCount', { count: String(count) });
+  const badge = createSpan({
+    cls: `jian-ann-badge jian-ann-badge-${badgeStyle}`,
+    attr: { 'aria-label': label, title: label },
+  });
 
   if (badgeStyle === 'dot') {
-    const countEl = document.createElement('span');
-    countEl.className = 'jian-ann-badge-count';
-    countEl.textContent = String(count);
-    badge.appendChild(countEl);
+    badge.createSpan({ cls: 'jian-ann-badge-count', text: String(count) });
   } else if (badgeStyle === 'text') {
-    const sepEl = document.createElement('span');
-    sepEl.className = 'jian-ann-badge-sep';
-    sepEl.textContent = '·';
-    badge.appendChild(sepEl);
-    const labelEl = document.createElement('span');
-    labelEl.className = 'jian-ann-badge-text-label';
-    labelEl.textContent = t('badge.textCount', { count: String(count) });
-    badge.appendChild(labelEl);
+    badge.createSpan({ cls: 'jian-ann-badge-sep', text: '·' });
+    badge.createSpan({ cls: 'jian-ann-badge-text-label', text: label });
   } else {
-    const iconEl = document.createElement('span');
-    iconEl.className = 'jian-ann-badge-icon';
+    const iconEl = badge.createSpan({ cls: 'jian-ann-badge-icon' });
     setIcon(iconEl, 'message-square');
-    badge.appendChild(iconEl);
-    const countEl = document.createElement('span');
-    countEl.className = 'jian-ann-badge-count';
-    countEl.textContent = String(count);
-    badge.appendChild(countEl);
+    badge.createSpan({ cls: 'jian-ann-badge-count', text: String(count) });
   }
   return badge;
 }

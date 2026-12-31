@@ -193,7 +193,7 @@ export function registerCaptureCommandsAndMenus(
   );
 
   // Reading View right-click context menu when non-highlighted prose is selected
-  plugin.registerDomEvent(document, 'contextmenu', (event: MouseEvent) => {
+  plugin.registerDomEvent(activeDocument, 'contextmenu', (event: MouseEvent) => {
     if (event.defaultPrevented) return;
     const view = app.workspace.getActiveViewOfType(MarkdownView);
     if (!view || !view.file || view.getMode() !== 'preview') return;
@@ -202,7 +202,7 @@ export function registerCaptureCommandsAndMenus(
     if (!previewRoot || !previewRoot.contains(event.target as Node)) return;
     if (!isPathAllowedByWhitelist(view.file.path, getSettings().sourceFolderWhitelist)) return;
 
-    const selection = document.getSelection();
+    const selection = activeDocument.getSelection();
     if (!selection || selection.isCollapsed || selection.rangeCount === 0) return;
 
     const range = selection.getRangeAt(0);

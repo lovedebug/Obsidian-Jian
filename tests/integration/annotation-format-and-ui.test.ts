@@ -197,6 +197,40 @@ describe('comment-free URI format, document-order insertion, overlay badges, and
     const index = new AnnotationIndex();
     await index.upsertFile('Annotations/Boris--k7m2.jian.md', await serializeAnnotationDocWasm(doc));
 
+    // Install Obsidian DOM helpers on jsdom so createDiv / createSpan work in tests
+    const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
+    const makeChild = function (
+      this: HTMLElement,
+      tag: string,
+      opts?: { cls?: string; text?: string; attr?: Record<string, string> },
+    ): HTMLElement {
+      const el = this.ownerDocument.createElement(tag);
+      if (opts?.cls) el.className = opts.cls;
+      if (opts?.text) el.textContent = opts.text;
+      if (opts?.attr) {
+        for (const [k, v] of Object.entries(opts.attr)) el.setAttribute(k, v);
+      }
+      this.appendChild(el);
+      return el;
+    };
+    proto.createDiv = function (this: HTMLElement, opts?: { cls?: string; text?: string; attr?: Record<string, string> }) {
+      return makeChild.call(this, 'div', opts);
+    };
+    proto.createSpan = function (this: HTMLElement, opts?: { cls?: string; text?: string; attr?: Record<string, string> }) {
+      return makeChild.call(this, 'span', opts);
+    };
+    (globalThis as unknown as Record<string, unknown>).createSpan = (
+      opts?: { cls?: string; text?: string; attr?: Record<string, string> },
+    ) => {
+      const el = document.createElement('span');
+      if (opts?.cls) el.className = opts.cls;
+      if (opts?.text) el.textContent = opts.text;
+      if (opts?.attr) {
+        for (const [k, v] of Object.entries(opts.attr)) el.setAttribute(k, v);
+      }
+      return el;
+    };
+
     // Build minimal CodeMirror DOM structure
     const container = document.createElement('div');
     const scroller = document.createElement('div');

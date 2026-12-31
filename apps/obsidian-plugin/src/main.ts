@@ -170,7 +170,7 @@ export default class JianPlugin extends Plugin {
         },
       },
     );
-    this.detachHighlightPopover = this.highlightPopover.attach(document);
+    this.detachHighlightPopover = this.highlightPopover.attach(activeDocument);
 
     this.registerEvent(
       this.app.workspace.on('active-leaf-change', () => {
@@ -368,7 +368,7 @@ export default class JianPlugin extends Plugin {
     this.annotationPopover?.hide();
     this.annotationPopover = null;
     this.annotationIndex.clear();
-    clearReadingViewHighlight(document);
+    clearReadingViewHighlight(activeDocument);
   }
 
   async changeAnnotationDir(newDir: string): Promise<string> {
