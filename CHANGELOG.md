@@ -2,6 +2,16 @@
 
 All notable changes to **Jian (笺)** will be documented in this file.
 
+## [2.0.2] - 2026-12-31
+
+### 🇨🇳 中文更新说明
+- 🪟 **弹出窗口（Popout Window）全面兼容**：全量改用 `activeDocument`、Obsidian 原生 `createSpan` / `createDiv` 及跨窗口安全的 `nodeType` 检测，确保在 Obsidian 独立弹出窗口中右键菜单、批注浮层与微标同样稳定工作。
+- ✅ **ESLint + Stylelint 双边严格零警告合规**：修复 `eslint.config.mjs` 规则生效范围并启用 `--max-warnings 0`，规范声明 `@codemirror/state` / `@codemirror/view` 依赖，清零全部 24 项 Obsidian 官方审核告警与未使用导入。
+
+### 🇬🇧 English Release Notes
+- 🪟 **Full Popout Window Compatibility**: Migrated DOM helpers and event listeners to `activeDocument`, Obsidian's native `createSpan` / `createDiv`, and cross-window-safe `nodeType` checks so context menus, badges, and annotation popovers work reliably across popout windows.
+- ✅ **Strict Zero-Warning ESLint & Stylelint Compliance**: Restored full `eslint-plugin-obsidianmd` rule execution with `--max-warnings 0`, declared `@codemirror/state` & `@codemirror/view` dependencies cleanly, and resolved all 24 Obsidian review warnings and unused imports.
+
 ## [2.0.1] - 2026-12-31
 
 ### 🇨🇳 中文更新说明
