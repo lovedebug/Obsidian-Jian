@@ -1,6 +1,9 @@
 import { App, Editor, MarkdownView, Notice, TFile, normalizePath } from 'obsidian';
 
 import type { MarginSettings } from '../settings/types';
+import { generateEid } from './annotation-id';
+import type { AnnotationIndex } from './annotation-index';
+import type { AnnotationWriteService } from './annotation-write-service';
 import {
   DateFormatter,
   createNoteAtPath,
@@ -15,7 +18,20 @@ import {
   locateQuoteInMarkdownWasm,
   planCaptureWasm,
   planHighlightOnlyWasm,
+  resolveAnnotationSelectionWasm,
 } from './wasm-bridge';
+
+export interface CaptureAnnotationBridge {
+  index: AnnotationIndex;
+  writer: AnnotationWriteService;
+}
+
+let captureAnnotationBridge: CaptureAnnotationBridge | null = null;
+
+/** Connects capture-service with the active AnnotationIndex/Writer so excerpting annotated highlights links sid/eid automatically. */
+export function setCaptureAnnotationBridge(bridge: CaptureAnnotationBridge | null): void {
+  captureAnnotationBridge = bridge;
+}
 
 export interface Utf16Range {
   start: number;
@@ -319,6 +335,55 @@ export async function executeCapture(
     return false;
   }
 
+  // If this highlight already belongs to an existing annotation group (`sid`), link the new excerpt automatically.
+  let linkedAnnotation: {
+    sid: string;
+    eid: string;
+    annotationFile: TFile;
+    snapshotHint: string;
+  } | null = null;
+  let finalTargetMarkdown = plan.updated_target_markdown;
+
+  if (plan.added_to_target && captureAnnotationBridge) {
+    const existingDoc = captureAnnotationBridge.index.getBySourcePath(sourceFile.path);
+    const existingFiles = captureAnnotationBridge.index.getFilesForSource(sourceFile.path);
+    if (existingDoc && existingDoc.groups.length > 0 && existingFiles.length > 0) {
+      try {
+        const res = await resolveAnnotationSelectionWasm({
+          source_markdown: selectionCtx.sourceMarkdown,
+          source_path: sourceFile.path,
+          selection_start_utf16: selectionCtx.startUtf16,
+          selection_end_utf16: selectionCtx.endUtf16,
+          existing_groups: existingDoc.groups,
+        });
+        if (res.action === 'reuse_existing_group' || res.action === 'expand_existing_group') {
+          const annAbstract = app.vault.getAbstractFileByPath(existingFiles[0].filePath);
+          if (annAbstract instanceof TFile) {
+            const eid = generateEid();
+            const patchedRendered = injectSidEidIntoJianUri(plan.rendered_excerpt, res.sid, eid);
+            if (patchedRendered !== plan.rendered_excerpt) {
+              const idx = finalTargetMarkdown.lastIndexOf(plan.rendered_excerpt);
+              if (idx !== -1) {
+                finalTargetMarkdown =
+                  finalTargetMarkdown.slice(0, idx) +
+                  patchedRendered +
+                  finalTargetMarkdown.slice(idx + plan.rendered_excerpt.length);
+                linkedAnnotation = {
+                  sid: res.sid,
+                  eid,
+                  annotationFile: annAbstract,
+                  snapshotHint: res.exact.slice(0, 80),
+                };
+              }
+            }
+          }
+        }
+      } catch {
+        // Non-fatal: proceed with standard excerpt capture even if annotation link lookup fails
+      }
+    }
+  }
+
   // Step 1: Write target note (if new excerpt was added).
   let createdTargetFile: TFile | null = null;
   let targetMutated = false;
@@ -326,10 +391,10 @@ export async function executeCapture(
   try {
     if (plan.added_to_target) {
       if (targetNeedsCreation) {
-        createdTargetFile = await createNoteAtPath(app, targetPath, plan.updated_target_markdown);
+        createdTargetFile = await createNoteAtPath(app, targetPath, finalTargetMarkdown);
         targetFile = createdTargetFile;
       } else if (targetFile) {
-        await app.vault.process(targetFile, () => plan.updated_target_markdown);
+        await app.vault.process(targetFile, () => finalTargetMarkdown);
       }
       targetMutated = true;
     }
@@ -363,12 +428,38 @@ export async function executeCapture(
     return false;
   }
 
+  if (linkedAnnotation && captureAnnotationBridge) {
+    try {
+      await captureAnnotationBridge.writer.addExcerptRef(
+        linkedAnnotation.annotationFile,
+        linkedAnnotation.sid,
+        {
+          eid: linkedAnnotation.eid,
+          target_path: targetPath,
+          snapshot_hint: linkedAnnotation.snapshotHint,
+        },
+      );
+    } catch {
+      // Excerpt is already safely written with sid/eid; reverse ref will self-heal on open.
+    }
+  }
+
   if (plan.duplicate) {
     new Notice(t('notice.alreadyCaptured', { name: targetDisplayName }));
   } else {
     new Notice(t('notice.capturedTo', { name: targetDisplayName }));
   }
   return true;
+}
+
+function injectSidEidIntoJianUri(renderedExcerpt: string, sid: string, eid: string): string {
+  const marker = 'obsidian://jian?';
+  const idx = renderedExcerpt.indexOf(marker);
+  if (idx === -1) return renderedExcerpt;
+  const prefix = renderedExcerpt.slice(0, idx + marker.length);
+  const rest = renderedExcerpt.slice(idx + marker.length);
+  if (rest.startsWith('sid=') || rest.includes('&sid=')) return renderedExcerpt;
+  return `${prefix}sid=${encodeURIComponent(sid)}&eid=${encodeURIComponent(eid)}&${rest}`;
 }
 
 /**

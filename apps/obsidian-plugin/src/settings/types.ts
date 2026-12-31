@@ -1,5 +1,7 @@
 export type AnchorMode = 'text-quote' | 'block-id';
 
+export type AnnotationBadgeStyle = 'pill' | 'dot' | 'text';
+
 export interface MarginSettings {
   /** Show the 2-row capture popover when right-clicking a highlight or right after highlighting. */
   showSelectionPopup: boolean;
@@ -9,6 +11,8 @@ export interface MarginSettings {
   sectionHeading: string;
   /** Customizable excerpt template supporting {{content}}, {{source_link}}, {{file_link}}, {{excerpt_link}}, {{title}}, {{section}}, {{block_id}}, {{date}}, {{time}}. */
   excerptTemplate: string;
+  /** Visual style for inline annotation count badges (`pill`, `dot`, or `text`). */
+  annotationBadgeStyle: AnnotationBadgeStyle;
   /** Automatically create today's daily note if it does not exist. */
   autoCreateDailyNote: boolean;
   /** Optional override for daily note folder (empty follows Obsidian's built-in Daily Notes settings, fallback "Daily"). */
@@ -27,6 +31,8 @@ export interface MarginSettings {
   useFrontmatterTitle: boolean;
   /** Optional newline- or comma-separated folders allowed for capture. Empty allows all notes. */
   sourceFolderWhitelist: string;
+  /** Visible vault-relative folder where flat `*.jian.md` annotation files are stored (default "Annotations"). */
+  annotationDir: string;
   /** Show a "What's new" modal once after upgrading to a new version of Margin. */
   showReleaseNotesOnUpdate: boolean;
   /** Internal tracker for the last version whose release notes were displayed. */
@@ -35,11 +41,20 @@ export interface MarginSettings {
 
 export const DEFAULT_EXCERPT_TEMPLATE = '- {{content}}\n\n  Source: {{source_link}}';
 
+export const EXCERPT_TEMPLATE_PRESETS = {
+  minimal: '- {{content}} {{excerpt_link}}',
+  quote: '> {{content}}\n> — {{section_link}}',
+  callout: '> [!quote] {{section}} {{excerpt_link}}\n> {{content}}',
+} as const;
+
+export type ExcerptTemplatePresetId = keyof typeof EXCERPT_TEMPLATE_PRESETS;
+
 export const DEFAULT_SETTINGS: MarginSettings = {
   showSelectionPopup: true,
   defaultTargetNote: '',
   sectionHeading: 'Reading Highlights',
-  excerptTemplate: DEFAULT_EXCERPT_TEMPLATE,
+  excerptTemplate: EXCERPT_TEMPLATE_PRESETS.minimal,
+  annotationBadgeStyle: 'pill',
   autoCreateDailyNote: true,
   dailyNoteFolder: '',
   dailyNoteFormat: '',
@@ -49,6 +64,7 @@ export const DEFAULT_SETTINGS: MarginSettings = {
   linkAlias: '',
   useFrontmatterTitle: false,
   sourceFolderWhitelist: '',
+  annotationDir: 'Annotations',
   showReleaseNotesOnUpdate: true,
   lastSeenVersion: '',
 };

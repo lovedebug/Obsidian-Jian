@@ -1,4 +1,5 @@
 pub mod anchor;
+pub mod annotation;
 pub mod block_id;
 pub mod daily_note;
 pub mod dedup;
@@ -161,6 +162,16 @@ pub fn strip_md_extension(path: &str) -> &str {
         .unwrap_or(path)
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ParsedJianUri {
+    pub vault: Option<String>,
+    pub file: String,
+    pub section: Option<String>,
+    pub quote: Option<TextQuoteSelector>,
+    pub sid: Option<String>,
+    pub eid: Option<String>,
+}
+
 /// Builds a strictly percent-encoded `obsidian://jian?...` URI carrying the vault,
 /// source file path, optional nearest heading, and W3C TextQuoteSelector payload.
 pub fn build_jian_protocol_uri(
@@ -169,9 +180,27 @@ pub fn build_jian_protocol_uri(
     quote: Option<&TextQuoteSelector>,
     section: Option<&str>,
 ) -> String {
+    build_jian_protocol_uri_with_ids(vault_name, source_path, quote, section, None, None)
+}
+
+/// Builds an `obsidian://jian?...` URI with optional `sid` (selection ID) and `eid` (excerpt ID).
+pub fn build_jian_protocol_uri_with_ids(
+    vault_name: &str,
+    source_path: &str,
+    quote: Option<&TextQuoteSelector>,
+    section: Option<&str>,
+    sid: Option<&str>,
+    eid: Option<&str>,
+) -> String {
     let mut params = Vec::new();
     if !vault_name.is_empty() {
         params.push(format!("vault={}", percent_encode(vault_name)));
+    }
+    if let Some(s) = sid.map(str::trim).filter(|s| !s.is_empty()) {
+        params.push(format!("sid={}", percent_encode(s)));
+    }
+    if let Some(e) = eid.map(str::trim).filter(|e| !e.is_empty()) {
+        params.push(format!("eid={}", percent_encode(e)));
     }
     params.push(format!("file={}", percent_encode(source_path)));
     if let Some(sec) = section {
@@ -186,6 +215,55 @@ pub fn build_jian_protocol_uri(
         }
     }
     format!("obsidian://jian?{}", params.join("&"))
+}
+
+/// Parses an `obsidian://jian?...` URI (with or without surrounding `<...>` angle brackets).
+pub fn parse_jian_protocol_uri(uri: &str) -> Option<ParsedJianUri> {
+    let trimmed = uri
+        .trim()
+        .strip_prefix('<')
+        .and_then(|s| s.strip_suffix('>'))
+        .unwrap_or(uri.trim());
+
+    let query = trimmed
+        .strip_prefix("obsidian://jian?")
+        .or_else(|| trimmed.strip_prefix("OBSIDIAN://JIAN?"))?;
+
+    let mut vault = None;
+    let mut file = None;
+    let mut section = None;
+    let mut quote = None;
+    let mut sid = None;
+    let mut eid = None;
+
+    for pair in query.split('&') {
+        if pair.is_empty() {
+            continue;
+        }
+        let (raw_k, raw_v) = pair.split_once('=').unwrap_or((pair, ""));
+        let key = percent_decode(raw_k)?;
+        let val = percent_decode(raw_v)?;
+        match key.as_str() {
+            "vault" if !val.is_empty() => vault = Some(val),
+            "file" if !val.is_empty() => file = Some(val),
+            "section" if !val.is_empty() => section = Some(val),
+            "sid" if !val.is_empty() => sid = Some(val),
+            "eid" if !val.is_empty() => eid = Some(val),
+            "quote" if !val.is_empty() => {
+                quote = serde_json::from_str::<TextQuoteSelector>(&val).ok();
+            }
+            _ => {}
+        }
+    }
+
+    Some(ParsedJianUri {
+        vault,
+        file: file?,
+        section,
+        quote,
+        sid,
+        eid,
+    })
 }
 
 fn percent_encode(input: &str) -> String {
@@ -203,6 +281,39 @@ fn percent_encode(input: &str) -> String {
         }
     }
     out
+}
+
+fn percent_decode(input: &str) -> Option<String> {
+    let bytes = input.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0usize;
+    while i < bytes.len() {
+        if bytes[i] == b'%' {
+            if i + 2 >= bytes.len() {
+                return None;
+            }
+            let hi = hex_val(bytes[i + 1])?;
+            let lo = hex_val(bytes[i + 2])?;
+            out.push((hi << 4) | lo);
+            i += 3;
+        } else if bytes[i] == b'+' {
+            out.push(b' ');
+            i += 1;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+fn hex_val(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    }
 }
 
 const HEX_UPPER: &[u8; 16] = b"0123456789ABCDEF";

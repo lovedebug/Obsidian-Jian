@@ -1,0 +1,98 @@
+diff --git a/menu.py b/menu.py
+new file mode 100644
+index 0000000..2e36906
+--- /dev/null
++++ b/menu.py
+@@ -0,0 +1,33 @@
++from pathlib import Path
++from subprocess import check_output
++from playwright.sync_api import sync_playwright
++base=Path('apps/obsidian-plugin/src')
++u=(base/'ui/highlight-popover.ts').read_text()
++c=(base/'commands/capture-commands.ts').read_text()
++src="""const doc=document, MarkdownView=1, isPathAllowedByWhitelist=()=>true, getSettings=()=>({showSelectionPopup:true}),view={file:{path:'x'},containerEl:document.body,getMode:()=>mode},app={workspace:{getActiveViewOfType:()=>view}},Menu=class{showAtMouseEvent(){result='selection'}},populateCaptureMenu=()=>{},popover={},plugin={registerDomEvent:(d,k,f)=>d.addEventListener(k,f)}
++class Probe {app=app;getSettings=getSettings;renderPopover(){result='highlight'};resolveReadingHighlightRange(){return {}};resolveEditorHighlightRange(){return {}}
++"""+u[u.index('  private handleHighlightContextMenu'):u.index('  private resolveReadingHighlightRange')]+"""
++}
++const ctrl=new Probe()
++document.addEventListener('contextmenu',e=>{window.ev=e;if(variant&&e.shiftKey)return;ctrl.handleHighlightContextMenu(doc,e)},true)
++"""+c[c.index("  plugin.registerDomEvent(document, 'contextmenu'"):].split('\n}')[0].replace('if (event.defaultPrevented)',"if(variant===2)return; if (event.defaultPrevented)")
++js=check_output(['node','-e',"console.log(require('node:module').stripTypeScriptTypes(require('fs').readFileSync(0,'utf8')))"],input=src,text=True)
++with sync_playwright() as p:
++ b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
++ page=b.new_page()
++ page.on('pageerror',lambda e:print(e))
++ page.set_content('<div class="markdown-preview-view cm-content"><mark class="cm-highlight">highlight</mark> <span>plain</span></div>')
++ page.add_script_tag(content=js)
++ for v in range(3):
++  bad=[]
++  for mode in ['preview','source']:
++   for target in ['mark','span']:
++    for shift in [False,True]:
++     for selected in [False,True]:
++      page.evaluate("""([v,m,t,s])=>{window.ev=null;window.variant=v;window.mode=m;window.result='pass';getSelection().removeAllRanges();if(s)getSelection().selectAllChildren(document.querySelector(t))}""",[v,mode,target,selected])
++      page.locator(target).click(button='right',modifiers=['Shift'] if shift else [])
++      got=page.evaluate('[result,ev.shiftKey,ev.defaultPrevented]')
++      want=target=='mark' and not shift
++      if got!=['highlight' if want else 'pass',shift,want]:bad.append((mode,target,shift,selected,got[0]))
++  print(b.version,v,16-len(bad),bad)
++ b.close()
+diff --git a/perf.mjs b/perf.mjs
+new file mode 100644
+index 0000000..acc328b
+--- /dev/null
++++ b/perf.mjs
+@@ -0,0 +1,53 @@
++function countHighlightMarkers(text) {
++  let count = 0;
++  let idx = 0;
++  while (idx < text.length - 1) {
++    if (text[idx] === '=' && text[idx + 1] === '=') {
++      count++;
++      idx += 2;
++    } else {
++      idx++;
++    }
++  }
++  return count;
++}
++const count=countHighlightMarkers
++function delta(a,start,end,insert){
++ let l=start,r=end
++ while(l>0&&a[l-1]==='=')l--
++ while(r<a.length&&a[r]==='=')r++
++ return count(a.slice(l,start)+insert+a.slice(end,r))-count(a.slice(l,r))
++}
++let cases=0
++for(let n=0;n<=7;n++)for(let i=0;i<2**n;i++){
++ const a=i.toString(2).padStart(n,'0').slice(0,n).replaceAll('1','=')
++ for(let j=0;j<=n;j++)for(let k=j;k<=n;k++)for(const x of ['','=','==','===','字','😀','==字==','\n']){
++ const b=a.slice(0,j)+x+a.slice(k)
++ if(count(a)+delta(a,j,k,x)!==count(b))throw Error(a)
++ cases++
++ }
++}
++console.log(cases)
++let sink=0
++for(const n of [10000,100000,1000000]){
++ const a=('阅读'.repeat(47)+'==文字==').repeat(n/100)
++ const initial=count(a), ed=['字','=','==','==文=='].map((x,i)=>{
++ const j=n/2+94+i
++ const b=a.slice(0,j)+x+a.slice(j)
++ if(initial+delta(a,j,j,x)!==count(b))throw Error()
++ return {b,j,x}
++ })
++ for(const local of [false,true]){
++ let times=[],k=local?100000:10000000/n
++ for(let r=-1;r<5;r++){
++ let t=performance.now()
++ for(let i=0;i<k;i++){
++ const {b,j,x}=ed[i%4]
++ sink+=local?initial+delta(a,j,j,x):count(b)
++ }
++ if(r>=0)times.push((performance.now()-t)/k)
++ }
++ console.log(n,local,times.sort((a,b)=>a-b)[2])
++ }
++}
++console.log(sink)

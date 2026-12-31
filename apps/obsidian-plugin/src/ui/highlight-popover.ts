@@ -1,4 +1,4 @@
-import { App, Editor, MarkdownView, Notice, setIcon } from 'obsidian';
+import { App, Editor, MarkdownView, Menu, Notice, setIcon } from 'obsidian';
 
 import type { MarginSettings } from '../settings/types';
 import {
@@ -30,8 +30,15 @@ interface EditorWithCm {
   };
 }
 
+export interface PopoverAnnotationCallbacks {
+  onAnnotate: (view: MarkdownView, target: PopoverCaptureTarget) => Promise<void>;
+  onViewAnnotations?: (view: MarkdownView, target: PopoverCaptureTarget) => Promise<void>;
+  onRemoveHighlight: (view: MarkdownView, target: PopoverCaptureTarget) => Promise<void>;
+  getAnnotationCount?: (view: MarkdownView, target: PopoverCaptureTarget) => number;
+}
+
 /**
- * Compact Obsidian-native capture popover (ADR 0005).
+ * Compact Obsidian-native 3-row capture & annotation popover (docs/specs/capture.md, docs/specs/annotations.md).
  * Triggered ONLY when:
  *   1. Right-clicking an existing highlight (`<mark>` in Reading View, `.cm-highlight` in Editing/Live Preview).
  *   2. Immediately after running the `Highlight selection` command.
@@ -47,6 +54,7 @@ export class HighlightPopoverController {
     private readonly app: App,
     private readonly getSettings: () => MarginSettings,
     private readonly onSetDefaultTargetNote: (path: string) => Promise<void>,
+    private readonly annotationCallbacks?: PopoverAnnotationCallbacks,
   ) {}
 
   attach(doc: Document): () => void {
@@ -316,22 +324,8 @@ export class HighlightPopoverController {
     setIcon(brandIcon, JIAN_ICON_ID);
     header.createSpan({ cls: 'jian-popover-title', text: t('popover.title') });
 
-    // Row 1: Daily note
-    const dailyItem = popover.createDiv({
-      cls: 'jian-popover-item',
-      attr: { role: 'menuitem', tabindex: '0' },
-    });
-    const dailyIcon = dailyItem.createSpan({ cls: 'jian-popover-icon' });
-    setIcon(dailyIcon, 'calendar');
-    dailyItem.createSpan({ cls: 'jian-popover-label', text: t('popover.dailyNote') });
-    this.wireMenuItem(dailyItem, async () => {
-      await executeCapture(this.app, this.getSettings(), view, {
-        explicitUtf16Range: target.explicitUtf16Range,
-        explicitDomRange: target.explicitDomRange,
-      });
-    });
-
-    // Row 2: Default note + [⇄] switch icon, OR Choose note + [📌] set-default icon
+    // Row 1: Primary capture destination (Today's daily note by default, or user-configured default note)
+    //        + right-side `[⇄]` switcher menu (pick any note, capture to daily note, set/reset default).
     const splitRow = popover.createDiv({ cls: 'jian-popover-split' });
 
     if (usableDefault) {
@@ -354,64 +348,139 @@ export class HighlightPopoverController {
           explicitDomRange: target.explicitDomRange,
         });
       });
-
-      const switchBtn = splitRow.createDiv({
-        cls: 'jian-popover-action',
-        attr: {
-          role: 'menuitem',
-          tabindex: '0',
-          'aria-label': t('popover.switchNote'),
-          title: t('popover.switchNote'),
-        },
-      });
-      setIcon(switchBtn, 'arrow-left-right');
-      this.wireMenuItem(switchBtn, async () => {
-        const picked = await promptForTargetNote(this.app, view.file?.path ?? null);
-        if (!picked) return;
-        await executeCapture(this.app, this.getSettings(), view, {
-          targetFile: picked,
-          explicitUtf16Range: target.explicitUtf16Range,
-          explicitDomRange: target.explicitDomRange,
-        });
-      });
     } else {
-      const pickItem = splitRow.createDiv({
+      const dailyItem = splitRow.createDiv({
         cls: 'jian-popover-item jian-popover-split-main',
         attr: { role: 'menuitem', tabindex: '0' },
       });
-      const pickIcon = pickItem.createSpan({ cls: 'jian-popover-icon' });
-      setIcon(pickIcon, 'file-plus');
-      pickItem.createSpan({ cls: 'jian-popover-label', text: t('popover.chooseNote') });
-      this.wireMenuItem(pickItem, async () => {
-        const picked = await promptForTargetNote(this.app, view.file?.path ?? null);
-        if (!picked) return;
+      const dailyIcon = dailyItem.createSpan({ cls: 'jian-popover-icon' });
+      setIcon(dailyIcon, 'calendar');
+      dailyItem.createSpan({ cls: 'jian-popover-label', text: t('popover.dailyNote') });
+      this.wireMenuItem(dailyItem, async () => {
         await executeCapture(this.app, this.getSettings(), view, {
-          targetFile: picked,
           explicitUtf16Range: target.explicitUtf16Range,
           explicitDomRange: target.explicitDomRange,
+        });
+      });
+    }
+
+    const switchBtn = splitRow.createDiv({
+      cls: 'jian-popover-action',
+      attr: {
+        role: 'menuitem',
+        tabindex: '0',
+        'aria-label': t('popover.switchNote'),
+        title: t('popover.switchNote'),
+      },
+    });
+    setIcon(switchBtn, 'arrow-left-right');
+    switchBtn.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+    });
+    switchBtn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const menu = new Menu();
+
+      if (usableDefault) {
+        menu.addItem((item) => {
+          item.setTitle(t('popover.dailyNote')).setIcon('calendar').onClick(() => {
+            this.hide();
+            void executeCapture(this.app, this.getSettings(), view, {
+              explicitUtf16Range: target.explicitUtf16Range,
+              explicitDomRange: target.explicitDomRange,
+            });
+          });
+        });
+      }
+
+      menu.addItem((item) => {
+        item.setTitle(t('popover.chooseNote')).setIcon('search').onClick(() => {
+          this.hide();
+          void promptForTargetNote(this.app, view.file?.path ?? null).then((picked) => {
+            if (!picked) return;
+            void executeCapture(this.app, this.getSettings(), view, {
+              targetFile: picked,
+              explicitUtf16Range: target.explicitUtf16Range,
+              explicitDomRange: target.explicitDomRange,
+            });
+          });
         });
       });
 
-      const pinBtn = splitRow.createDiv({
-        cls: 'jian-popover-action',
+      menu.addItem((item) => {
+        item
+          .setTitle(usableDefault ? t('popover.changeDefault') : t('popover.pinDefault'))
+          .setIcon('pin')
+          .onClick(() => {
+            this.hide();
+            void promptForTargetNote(this.app, view.file?.path ?? null).then(async (picked) => {
+              if (!picked) return;
+              await this.onSetDefaultTargetNote(picked.path);
+              new Notice(t('notice.defaultNoteSet', { name: picked.basename }));
+              await executeCapture(this.app, this.getSettings(), view, {
+                targetFile: picked,
+                explicitUtf16Range: target.explicitUtf16Range,
+                explicitDomRange: target.explicitDomRange,
+              });
+            });
+          });
+      });
+
+      if (usableDefault) {
+        menu.addItem((item) => {
+          item.setTitle(t('popover.resetDefaultDaily')).setIcon('rotate-ccw').onClick(() => {
+            this.hide();
+            void this.onSetDefaultTargetNote('').then(() => {
+              new Notice(t('notice.defaultNoteReset'));
+            });
+          });
+        });
+      }
+
+      menu.showAtMouseEvent(ev);
+    });
+
+    // Row 3 (compact 3-row layout): [pencil] Add/View annotation | [trash-2] Remove highlight
+    if (this.annotationCallbacks) {
+      popover.createDiv({ cls: 'jian-popover-divider' });
+      const annRow = popover.createDiv({ cls: 'jian-popover-split' });
+      const count = this.annotationCallbacks.getAnnotationCount?.(view, target) ?? 0;
+
+      const annBtn = annRow.createDiv({
+        cls: 'jian-popover-item jian-popover-split-main',
+        attr: { role: 'menuitem', tabindex: '0' },
+      });
+      const annIcon = annBtn.createSpan({ cls: 'jian-popover-icon' });
+      setIcon(annIcon, count > 0 ? 'message-square' : 'pencil');
+      annBtn.createSpan({
+        cls: 'jian-popover-label',
+        text:
+          count > 0
+            ? t('popover.viewAnnotations', { count: String(count) })
+            : t('popover.addAnnotation'),
+      });
+      this.wireMenuItem(annBtn, async () => {
+        if (count > 0 && this.annotationCallbacks!.onViewAnnotations) {
+          await this.annotationCallbacks!.onViewAnnotations(view, target);
+        } else {
+          await this.annotationCallbacks!.onAnnotate(view, target);
+        }
+      });
+
+      const removeBtn = annRow.createDiv({
+        cls: 'jian-popover-action jian-popover-action-danger',
         attr: {
           role: 'menuitem',
           tabindex: '0',
-          'aria-label': t('popover.pinDefault'),
-          title: t('popover.pinDefault'),
+          'aria-label': t('popover.removeHighlight'),
+          title: t('popover.removeHighlight'),
         },
       });
-      setIcon(pinBtn, 'pin');
-      this.wireMenuItem(pinBtn, async () => {
-        const picked = await promptForTargetNote(this.app, view.file?.path ?? null);
-        if (!picked) return;
-        await this.onSetDefaultTargetNote(picked.path);
-        new Notice(t('notice.defaultNoteSet', { name: picked.basename }));
-        await executeCapture(this.app, this.getSettings(), view, {
-          targetFile: picked,
-          explicitUtf16Range: target.explicitUtf16Range,
-          explicitDomRange: target.explicitDomRange,
-        });
+      setIcon(removeBtn, 'trash-2');
+      this.wireMenuItem(removeBtn, async () => {
+        await this.annotationCallbacks!.onRemoveHighlight(view, target);
       });
     }
 

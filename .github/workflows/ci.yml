@@ -43,3 +43,6 @@ jobs:
 
       - name: Run Vitest unit and WASM integration tests
         run: npm run test:ts
+
+      - name: Validate MADR decision records
+        run: npm run adr:check
