@@ -1,4 +1,13 @@
-import { MarkdownPostProcessor, MarkdownView, setIcon } from 'obsidian';
+import { Extension, RangeSetBuilder, StateEffect } from '@codemirror/state';
+import {
+  Decoration,
+  DecorationSet,
+  EditorView,
+  ViewPlugin,
+  ViewUpdate,
+  WidgetType,
+} from '@codemirror/view';
+import { MarkdownPostProcessor, MarkdownView, editorInfoField, setIcon } from 'obsidian';
 
 import { AnnotationIndex } from '../services/annotation-index';
 import { t } from '../services/i18n';
@@ -7,6 +16,154 @@ import { AnnotationBadgeStyle } from '../settings/types';
 
 export interface BadgeClickHandler {
   (sourcePath: string, sid: string): void;
+}
+
+/** Dispatched to open CodeMirror editors when annotations or badge style settings change. */
+export const refreshAnnotationBadgesEffect = StateEffect.define<null>();
+
+/** Triggers an immediate CM6 widget refresh and toggles `.jian-annotation-doc` on a MarkdownView. */
+export function dispatchAnnotationBadgeRefresh(view: MarkdownView | null): void {
+  if (!view || !view.file) return;
+  const isAnnotationDoc = view.file.path.toLowerCase().endsWith('.jian.md');
+  view.containerEl.classList.toggle('jian-annotation-doc', isAnnotationDoc);
+  if (view.getMode() !== 'source') return;
+
+  // Remove any stale legacy overlay container if present
+  view.containerEl.querySelector<HTMLElement>('.cm-scroller > .jian-ann-overlay')?.remove();
+
+  const editorWithCm = view.editor as unknown as { cm?: EditorView } | undefined;
+  editorWithCm?.cm?.dispatch({ effects: refreshAnnotationBadgesEffect.of(null) });
+}
+
+class JianBadgeWidget extends WidgetType {
+  constructor(
+    readonly count: number,
+    readonly sourcePath: string,
+    readonly sid: string,
+    readonly onClick: BadgeClickHandler,
+    readonly badgeStyle: AnnotationBadgeStyle,
+  ) {
+    super();
+  }
+
+  eq(other: JianBadgeWidget): boolean {
+    return (
+      other.count === this.count &&
+      other.sourcePath === this.sourcePath &&
+      other.sid === this.sid &&
+      other.badgeStyle === this.badgeStyle
+    );
+  }
+
+  toDOM(): HTMLElement {
+    return createDomBadge(this.count, this.sourcePath, this.sid, this.onClick, this.badgeStyle);
+  }
+
+  ignoreEvent(): boolean {
+    return true;
+  }
+}
+
+/**
+ * Native CodeMirror 6 `ViewPlugin` + `Decoration.widget` extension for Editing / Live Preview.
+ * Renders badges inline in the real text flow so they NEVER cover adjacent prose and NEVER
+ * drift on fullscreen toggle, window resize, sidebar collapse, or scroll.
+ */
+export function createAnnotationBadgeEditorExtension(
+  index: AnnotationIndex,
+  onClick: BadgeClickHandler,
+  getBadgeStyle: () => AnnotationBadgeStyle = () => 'pill',
+): Extension {
+  const buildDecorations = (view: EditorView): DecorationSet => {
+    const info = view.state.field(editorInfoField, false);
+    const sourcePath = info?.file?.path;
+    if (!sourcePath || sourcePath.toLowerCase().endsWith('.jian.md')) {
+      return Decoration.none;
+    }
+
+    const badgeStyle = getBadgeStyle();
+    const text = view.state.doc.toString();
+    const placements: { pos: number; count: number; sourcePath: string; sid: string }[] = [];
+
+    // 1. Source note: attach badge right after the last `==...==` span of each annotated group
+    const doc = index.getBySourcePath(sourcePath);
+    if (doc && doc.groups.length > 0) {
+      const annotatedGroups = doc.groups.filter((g) => g.notes.length > 0);
+      if (annotatedGroups.length > 0) {
+        const lastEndBySid = new Map<string, { pos: number; count: number }>();
+        const hlRe = /==([^=\n](?:[^\n]*?[^=\n])?)==/g;
+        let match: RegExpExecArray | null;
+        while ((match = hlRe.exec(text)) !== null) {
+          const innerNorm = normalizeInlineText(match[1]);
+          if (!innerNorm) continue;
+          const matched =
+            annotatedGroups.find((g) => normalizeInlineText(g.exact) === innerNorm) ??
+            annotatedGroups.find((g) => normalizeInlineText(g.exact).includes(innerNorm));
+          if (!matched) continue;
+          lastEndBySid.set(matched.sid, {
+            pos: match.index + match[0].length,
+            count: matched.notes.length,
+          });
+        }
+        for (const [sid, entry] of lastEndBySid.entries()) {
+          placements.push({ pos: entry.pos, count: entry.count, sourcePath, sid });
+        }
+      }
+    }
+
+    // 2. Excerpt note (Daily Note / target note): attach badge right after `[...](<obsidian://jian?...>)`
+    const linkRe = /\[[^\]]*\]\((<?obsidian:\/\/jian\?[^>\s)]+>?)\)/g;
+    let linkMatch: RegExpExecArray | null;
+    while ((linkMatch = linkRe.exec(text)) !== null) {
+      const rawUri = linkMatch[1].replace(/^<|>$/g, '');
+      const resolved = resolveExcerptBadgeTarget(rawUri, index);
+      if (!resolved) continue;
+      placements.push({
+        pos: linkMatch.index + linkMatch[0].length,
+        count: resolved.count,
+        sourcePath: resolved.sourcePath,
+        sid: resolved.sid,
+      });
+    }
+
+    if (placements.length === 0) return Decoration.none;
+    placements.sort((a, b) => a.pos - b.pos);
+
+    const builder = new RangeSetBuilder<Decoration>();
+    for (const p of placements) {
+      if (p.pos < 0 || p.pos > view.state.doc.length) continue;
+      builder.add(
+        p.pos,
+        p.pos,
+        Decoration.widget({
+          widget: new JianBadgeWidget(p.count, p.sourcePath, p.sid, onClick, badgeStyle),
+          side: 1,
+        }),
+      );
+    }
+    return builder.finish();
+  };
+
+  return ViewPlugin.fromClass(
+    class {
+      decorations: DecorationSet;
+      constructor(view: EditorView) {
+        this.decorations = buildDecorations(view);
+      }
+      update(update: ViewUpdate): void {
+        if (
+          update.docChanged ||
+          update.viewportChanged ||
+          update.transactions.some((tr) =>
+            tr.effects.some((e) => e.is(refreshAnnotationBadgesEffect)),
+          )
+        ) {
+          this.decorations = buildDecorations(update.view);
+        }
+      }
+    },
+    { decorations: (v) => v.decorations },
+  );
 }
 
 let lastClickedBadgeRect: DOMRect | null = null;

@@ -24,8 +24,9 @@ import { MarginSettingTab, openHotkeysForJian } from './settings/settings-tab';
 import { DEFAULT_SETTINGS, MarginSettings } from './settings/types';
 import {
   consumeLastClickedBadgeRect,
+  createAnnotationBadgeEditorExtension,
   createReadingAnnotationPostProcessor,
-  refreshEditorAnnotationBadges,
+  dispatchAnnotationBadgeRefresh,
 } from './ui/annotation-badges';
 import { AnnotationThreadPopover } from './ui/annotation-popover';
 import {
@@ -93,6 +94,14 @@ export default class JianPlugin extends Plugin {
 
     this.registerMarkdownPostProcessor(
       createReadingAnnotationPostProcessor(
+        this.annotationIndex,
+        openAnnotationForBadge,
+        () => this.settings.annotationBadgeStyle,
+      ),
+    );
+
+    this.registerEditorExtension(
+      createAnnotationBadgeEditorExtension(
         this.annotationIndex,
         openAnnotationForBadge,
         () => this.settings.annotationBadgeStyle,
@@ -170,14 +179,7 @@ export default class JianPlugin extends Plugin {
         if (view?.file) {
           this.syncSideViewToPath(view.file.path);
         }
-        if (this.openAnnotationForBadge) {
-          refreshEditorAnnotationBadges(
-            view,
-            this.annotationIndex,
-            this.openAnnotationForBadge,
-            () => this.settings.annotationBadgeStyle,
-          );
-        }
+        dispatchAnnotationBadgeRefresh(view);
       }),
     );
 
@@ -185,14 +187,6 @@ export default class JianPlugin extends Plugin {
       this.app.workspace.on('editor-change', (editor, info) => {
         if (info instanceof MarkdownView) {
           this.highlightPopover?.handleEditorChange(editor, info);
-          if (this.openAnnotationForBadge) {
-            refreshEditorAnnotationBadges(
-              info,
-              this.annotationIndex,
-              this.openAnnotationForBadge,
-              () => this.settings.annotationBadgeStyle,
-            );
-          }
         }
       }),
     );
@@ -472,19 +466,12 @@ export default class JianPlugin extends Plugin {
       }
     }
     void this.annotationPopover?.refreshIfOpen();
-    if (this.openAnnotationForBadge) {
-      for (const leaf of this.app.workspace.getLeavesOfType('markdown')) {
-        if (leaf.view instanceof MarkdownView) {
-          if (leaf.view.getMode() === 'source') {
-            refreshEditorAnnotationBadges(
-              leaf.view,
-              this.annotationIndex,
-              this.openAnnotationForBadge,
-              () => this.settings.annotationBadgeStyle,
-            );
-          } else {
-            leaf.view.previewMode?.rerender(true);
-          }
+    for (const leaf of this.app.workspace.getLeavesOfType('markdown')) {
+      if (leaf.view instanceof MarkdownView) {
+        if (leaf.view.getMode() === 'source') {
+          dispatchAnnotationBadgeRefresh(leaf.view);
+        } else {
+          leaf.view.previewMode?.rerender(true);
         }
       }
     }
