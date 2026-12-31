@@ -5,6 +5,7 @@
     opacity: 0;
     transform: translateY(3px) scale(0.985);
   }
+
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
@@ -26,7 +27,7 @@
   border-radius: 9px;
   border: 1px solid var(--background-modifier-border);
   background-color: var(--background-primary);
-  box-shadow: var(--shadow-s, 0 4px 16px rgba(0, 0, 0, 0.14));
+  box-shadow: var(--shadow-s, 0 4px 16px rgb(0 0 0 / 14%));
   user-select: none;
   animation: jian-popover-in 110ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -148,7 +149,7 @@
 
 /* 2. Reading View CSS Custom Highlight Jump Target */
 ::highlight(jian-excerpt-target) {
-  background-color: var(--text-highlight-bg, rgba(245, 183, 49, 0.38));
+  background-color: var(--text-highlight-bg, rgb(245 183 49 / 38%));
   color: inherit;
 }
 
@@ -293,7 +294,7 @@
   margin: 0;
   padding: 10px 12px;
   white-space: pre-wrap;
-  word-break: break-word;
+  overflow-wrap: anywhere;
   font-family: var(--font-monospace);
   font-size: var(--font-ui-smaller, 12px);
   line-height: 1.55;
@@ -301,16 +302,20 @@
 }
 
 /* Suppress Obsidian's default external-link arrow (both background-image and theme ::after) on Jian protocol links */
-a[href^="obsidian://jian?"],
-a[href^="obsidian://jian?"].external-link {
-  background-image: none !important;
-  padding-right: 0 !important;
+.markdown-rendered a[href^="obsidian://jian?"].external-link,
+.markdown-source-view.mod-cm6 a[href^="obsidian://jian?"].external-link,
+a[href^="obsidian://jian?"].external-link,
+a[href^="obsidian://jian?"] {
+  background-image: none;
+  padding-right: 0;
 }
 
-a[href^="obsidian://jian?"]::after,
-a[href^="obsidian://jian?"].external-link::after {
-  display: none !important;
-  content: none !important;
+.markdown-rendered a[href^="obsidian://jian?"].external-link::after,
+.markdown-source-view.mod-cm6 a[href^="obsidian://jian?"].external-link::after,
+a[href^="obsidian://jian?"].external-link::after,
+a[href^="obsidian://jian?"]::after {
+  display: none;
+  content: none;
 }
 
 /* Push Jian jump link + annotation badge to the top-right of Callout card headers (pure Markdown preserved) */
@@ -327,109 +332,6 @@ a[href^="obsidian://jian?"].external-link::after {
 
 .callout-title-inner:has(> a[href^="obsidian://jian?"]) > .jian-ann-badge {
   margin-left: 0;
-}
-
-/* Scheme 1 Callout-card styling scoped exclusively to Jian's `*.jian.md` annotation documents */
-.jian-annotation-doc .callout[data-callout="quote"] {
-  margin: 12px 0;
-  padding: 10px 14px;
-  border: 1px solid var(--background-modifier-border);
-  border-left: 3px solid var(--interactive-accent);
-  border-radius: 8px;
-  background: var(--background-secondary);
-}
-
-.jian-annotation-doc .callout[data-callout="quote"] .callout-icon {
-  display: none;
-}
-
-.jian-annotation-doc .callout[data-callout="quote"] .callout-title {
-  padding: 0;
-  margin: 0;
-  gap: 8px;
-  font-size: var(--font-ui-small, 13px);
-  font-weight: 500;
-  line-height: 1.5;
-  color: var(--text-normal);
-}
-
-.jian-annotation-doc .callout[data-callout="quote"] .callout-title-inner {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-  flex: 1 1 auto;
-}
-
-.jian-annotation-doc .callout[data-callout="quote"] .callout-title-inner a[href^="obsidian://jian?"] {
-  margin-left: auto;
-  flex-shrink: 0;
-  color: var(--text-faint);
-  text-decoration: none;
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.jian-annotation-doc .callout[data-callout="quote"] .callout-title-inner a[href^="obsidian://jian?"]:hover {
-  color: var(--text-accent);
-}
-
-.jian-annotation-doc .callout[data-callout="quote"] .callout-content {
-  padding: 8px 0 0 0;
-  margin: 8px 0 0 0;
-  border-top: 1px solid var(--background-modifier-border);
-  font-size: var(--font-ui-small, 13px);
-  color: var(--text-normal);
-  line-height: 1.55;
-}
-
-.jian-annotation-doc .callout[data-callout="quote"] .callout-content:empty {
-  display: none;
-}
-
-.jian-annotation-doc .callout[data-callout="quote"] .callout-content > ul {
-  margin: 0;
-  padding-left: 18px;
-}
-
-.jian-annotation-doc .callout[data-callout="quote"] .callout-content > ul > li {
-  margin: 0;
-}
-
-.jian-annotation-doc .callout[data-callout="quote"] .callout-content > ul > li + li {
-  margin-top: 5px;
-}
-
-.jian-annotation-doc .callout[data-callout="quote"] .callout-content > blockquote {
-  margin: 0 0 8px 0;
-  padding: 2px 0 2px 10px;
-  border-left: 2px solid var(--background-modifier-border);
-  color: var(--text-muted);
-  font-size: var(--font-ui-smaller, 12px);
-}
-
-.jian-annotation-doc .callout[data-callout="quote"] .callout-content a[href^="obsidian://jian?"],
-.jian-annotation-doc .cm-line a[href^="obsidian://jian?"] {
-  color: var(--text-faint);
-  text-decoration: none;
-  font-size: 11px;
-}
-
-.jian-annotation-doc .callout[data-callout="quote"] .callout-content a[href^="obsidian://jian?"]:hover {
-  color: var(--text-accent);
-}
-
-/* Suppress theme external-link square icons on obsidian://jian links in both Reading View and Live Preview */
-.jian-annotation-doc a[href^="obsidian://jian?"],
-.jian-annotation-doc .external-link {
-  background-image: none !important;
-  padding-right: 0 !important;
-}
-
-.jian-annotation-doc a[href^="obsidian://jian?"]::after,
-.jian-annotation-doc .external-link::after {
-  content: none !important;
-  display: none !important;
 }
 
 .jian-tpl-designer {
@@ -589,7 +491,6 @@ a[href^="obsidian://jian?"].external-link::after {
 .jian-tpl-preview-rendered h3 {
   margin: 0 0 10px 0;
   padding: 0;
-  text-indent: 0;
   font-size: 1.04em;
   font-weight: var(--font-semibold, 600);
 }
@@ -608,6 +509,14 @@ a[href^="obsidian://jian?"].external-link::after {
   padding: 2px 0 2px 12px;
   border-left: 2px solid var(--blockquote-border-color, var(--interactive-accent));
   background: transparent;
+}
+
+.jian-ann-note-body > p:first-child {
+  margin-top: 0;
+}
+
+.jian-ann-note-body > p:last-child {
+  margin-bottom: 0;
 }
 
 .jian-tpl-preview-rendered blockquote > p:first-child {
@@ -643,8 +552,10 @@ a[href^="obsidian://jian?"].external-link::after {
   margin-bottom: 0;
 }
 
-.jian-tpl-designer .is-hidden {
-  display: none !important;
+.jian-tpl-designer .jian-tpl-custom-box.is-hidden,
+.jian-tpl-designer .jian-tpl-preview-rendered.is-hidden,
+.jian-tpl-designer .margin-template-preview.is-hidden {
+  display: none;
 }
 
 /* Collapsible Advanced drawer */
@@ -805,7 +716,7 @@ a[href^="obsidian://jian?"].external-link::after {
 }
 
 /* Style A: Soft centered amber pill (default) */
-.jian-ann-badge--pill {
+.jian-ann-badge-pill {
   padding: 2px 6px;
   border-radius: 6px;
   color: var(--color-orange, #b45309);
@@ -813,13 +724,13 @@ a[href^="obsidian://jian?"].external-link::after {
   border: none;
 }
 
-.jian-ann-badge--pill:hover {
+.jian-ann-badge-pill:hover {
   background: color-mix(in srgb, var(--color-orange, #d97706) 24%, transparent);
   transform: translateY(-0.5px);
 }
 
 /* Style B: Minimal accent circular dot */
-.jian-ann-badge--dot {
+.jian-ann-badge-dot {
   justify-content: center;
   min-width: 18px;
   height: 18px;
@@ -831,13 +742,13 @@ a[href^="obsidian://jian?"].external-link::after {
   opacity: 0.9;
 }
 
-.jian-ann-badge--dot:hover {
+.jian-ann-badge-dot:hover {
   opacity: 1;
   transform: translateY(-0.5px);
 }
 
 /* Style C: Subtle inline text */
-.jian-ann-badge--text {
+.jian-ann-badge-text {
   gap: 3px;
   padding: 0 2px;
   font-weight: 400;
@@ -845,20 +756,20 @@ a[href^="obsidian://jian?"].external-link::after {
   background: transparent;
 }
 
-.jian-ann-badge--text .jian-ann-badge-text-label {
-  text-decoration: underline;
-  text-decoration-style: dotted;
-  text-underline-offset: 2px;
+.jian-ann-badge-text .jian-ann-badge-text-label {
+  text-decoration: none;
+  border-bottom: 1px dotted currentcolor;
+  padding-bottom: 1px;
 }
 
-.jian-ann-badge--text:hover {
+.jian-ann-badge-text:hover {
   color: var(--text-normal);
 }
 
 .jian-ann-badge-overlay {
   position: absolute;
-  left: var(--jian-badge-x, 0px);
-  top: var(--jian-badge-y, 0px);
+  left: var(--jian-badge-x, 0);
+  top: var(--jian-badge-y, 0);
   margin-left: 0;
   pointer-events: auto;
 }
@@ -876,9 +787,9 @@ a[href^="obsidian://jian?"].external-link::after {
   height: 12px;
 }
 
-.jian-ann-badge--pill .jian-ann-badge-icon svg path {
-  fill: currentColor;
-  stroke: currentColor;
+.jian-ann-badge-pill .jian-ann-badge-icon svg path {
+  fill: currentcolor;
+  stroke: currentcolor;
   stroke-width: 1.4;
 }
 
@@ -971,8 +882,9 @@ h6 > a[href^="obsidian://jian?"]:hover {
   margin-bottom: 0;
 }
 
-.jian-ann-editor-box .is-hidden {
-  display: none !important;
+.jian-ann-editor-box textarea.is-hidden,
+.jian-ann-editor-box .jian-ann-editor-preview.is-hidden {
+  display: none;
 }
 
 .jian-annotation-excerpt-row {
@@ -1101,14 +1013,6 @@ h6 > a[href^="obsidian://jian?"]:hover {
   margin-top: 4px;
 }
 
-.jian-ann-note-body > p:first-child {
-  margin-top: 0;
-}
-
-.jian-ann-note-body > p:last-child {
-  margin-bottom: 0;
-}
-
 .jian-ann-note-time {
   font-size: 11px;
   color: var(--text-faint);
@@ -1192,7 +1096,7 @@ h6 > a[href^="obsidian://jian?"]:hover {
   border-radius: 10px;
   border: 1px solid var(--background-modifier-border);
   background: var(--background-primary);
-  box-shadow: var(--shadow-s, 0 8px 24px rgba(0, 0, 0, 0.16));
+  box-shadow: var(--shadow-s, 0 8px 24px rgb(0 0 0 / 16%));
   overflow: hidden;
 }
 
@@ -1349,3 +1253,113 @@ h6 > a[href^="obsidian://jian?"]:hover {
   padding: 6px 10px 9px;
 }
 
+/* Scheme 1 Callout-card styling scoped exclusively to Jian's `*.jian.md` annotation documents */
+.jian-annotation-doc .callout[data-callout="quote"] {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border: 1px solid var(--background-modifier-border);
+  border-left: 3px solid var(--interactive-accent);
+  border-radius: 8px;
+  background: var(--background-secondary);
+}
+
+.jian-annotation-doc .callout[data-callout="quote"] .callout-icon {
+  display: none;
+}
+
+.jian-annotation-doc .callout[data-callout="quote"] .callout-title {
+  padding: 0;
+  margin: 0;
+  gap: 8px;
+  font-size: var(--font-ui-small, 13px);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--text-normal);
+}
+
+.jian-annotation-doc .callout[data-callout="quote"] .callout-title-inner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 1 1 auto;
+}
+
+.jian-annotation-doc .callout[data-callout="quote"] .callout-title-inner a[href^="obsidian://jian?"] {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--text-faint);
+  text-decoration: none;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.jian-annotation-doc .callout[data-callout="quote"] .callout-title-inner a[href^="obsidian://jian?"]:hover {
+  color: var(--text-accent);
+}
+
+.jian-annotation-doc .callout[data-callout="quote"] .callout-content {
+  padding: 8px 0 0 0;
+  margin: 8px 0 0 0;
+  border-top: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-small, 13px);
+  color: var(--text-normal);
+  line-height: 1.55;
+}
+
+.jian-annotation-doc .callout[data-callout="quote"] .callout-content:empty {
+  display: none;
+}
+
+.jian-annotation-doc .callout[data-callout="quote"] .callout-content > ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.jian-annotation-doc .callout[data-callout="quote"] .callout-content > ul > li {
+  margin: 0;
+}
+
+.jian-annotation-doc .callout[data-callout="quote"] .callout-content > ul > li + li {
+  margin-top: 5px;
+}
+
+.jian-annotation-doc .callout[data-callout="quote"] .callout-content > blockquote {
+  margin: 0 0 8px 0;
+  padding: 2px 0 2px 10px;
+  border-left: 2px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller, 12px);
+}
+
+.jian-annotation-doc .callout[data-callout="quote"] .callout-content a[href^="obsidian://jian?"],
+.jian-annotation-doc .cm-line a[href^="obsidian://jian?"] {
+  color: var(--text-faint);
+  text-decoration: none;
+  font-size: 11px;
+}
+
+.jian-annotation-doc .callout[data-callout="quote"] .callout-content a[href^="obsidian://jian?"]:hover {
+  color: var(--text-accent);
+}
+
+/* Suppress theme external-link square icons on obsidian://jian links in both Reading View and Live Preview */
+.markdown-rendered.jian-annotation-doc a[href^="obsidian://jian?"].external-link,
+.markdown-rendered.jian-annotation-doc .external-link,
+.markdown-source-view.mod-cm6 .jian-annotation-doc .external-link,
+.jian-annotation-doc .markdown-source-view.mod-cm6 .external-link,
+.jian-annotation-doc a[href^="obsidian://jian?"],
+.jian-annotation-doc .external-link {
+  background-image: none;
+  padding-right: 0;
+}
+
+.markdown-rendered.jian-annotation-doc a[href^="obsidian://jian?"].external-link::after,
+.markdown-rendered.jian-annotation-doc .external-link::after,
+.markdown-source-view.mod-cm6 .jian-annotation-doc .external-link::after,
+.jian-annotation-doc .markdown-source-view.mod-cm6 .external-link::after,
+.jian-annotation-doc a[href^="obsidian://jian?"]::after,
+.jian-annotation-doc .external-link::after {
+  content: none;
+  display: none;
+}

@@ -485,7 +485,7 @@ export function createBadgeElement(
   badgeStyle: AnnotationBadgeStyle = 'pill',
 ): HTMLElement {
   const badge = document.createElement('span');
-  badge.className = `jian-ann-badge jian-ann-badge--${badgeStyle}`;
+  badge.className = `jian-ann-badge jian-ann-badge-${badgeStyle}`;
   badge.setAttribute('aria-label', t('badge.textCount', { count: String(count) }));
   badge.setAttribute('title', t('badge.textCount', { count: String(count) }));
 
