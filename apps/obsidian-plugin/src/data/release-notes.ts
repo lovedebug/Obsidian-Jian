@@ -12,6 +12,26 @@ export interface ReleaseNoteEntry {
  */
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '2.0.0',
+    date: '2026-12-31',
+    highlights: {
+      en: [
+        'New Local-First Annotations: Attach multiple Markdown notes (paragraphs, lists, code blocks) to any highlight, stored cleanly in Annotations/<Note>.jian.md as one-highlight-per-Callout cards with two-way jump-back links.',
+        'Draggable Desktop Thread Popover & Native Mobile Editing: Click any badge beside a highlight or excerpt to view, edit, or delete notes inline on desktop, or jump directly into Obsidian\'s native editor on mobile.',
+        'Redesigned Excerpt Templates & Badge Styles: 3 built-in excerpt presets (Minimal inline, Blockquote, Callout card with {{section_link}}), 3 badge styles, and a [Preview | Source] live preview in Settings.',
+        'Performance: Single-pass Rust/WASM batch relocation cuts long-note indexing overhead; native CodeMirror 6 inline widget badges eliminate scroll jitter, fullscreen drift, and text overlap; incremental in-memory indexing avoids redundant disk reads.',
+        'Migration Note: Pre-release test *.jian.md files use an older draft format and should be recreated; all V1 excerpt links remain fully compatible.',
+      ],
+      zh: [
+        '全新本地优先批注系统：支持为任意单段或跨段高亮添加多条 Markdown 批注（多段落、列表、代码块），以「一高亮一原生 Callout 卡片」无注释排版存入 Annotations/<笔记名>.jian.md，支持原文与批注双向一键跳转。',
+        '桌面端可拖动批注浮层 + 移动端原生编辑：点击高亮或摘录旁的批注微标即可原地查看、新增、编辑与删除全部批注；手机端新建批注直连 Obsidian 原生编辑器；右键菜单新增「添加批注」及「取消高亮并删除批注」。',
+        '全新摘录模板与设置预览：内置 3 套即用预设（极简行尾、引用块、Callout 卡片 + {{section_link}}）与 3 种批注微标样式，设置页新增「预览 / 源码」实时真实渲染切换。',
+        '性能优化：Rust/WASM 单次扫描批量选段重定位大幅降低长文重定位与建索引开销；改用 CodeMirror 6 原生行内 Widget 渲染批注微标，彻底消除滚动重排、全屏漂移与遮挡文字；纯内存增量索引减少重复磁盘读取。',
+        '格式提示：正式版 *.jian.md 已定型为无注释 Callout 卡片格式，早期内测生成的 *.jian.md 建议清理重建；V1 已有日记/笔记摘录链接完全兼容。',
+      ],
+    },
+  },
+  {
     version: '0.1.5',
     date: '2026-12-24',
     highlights: {

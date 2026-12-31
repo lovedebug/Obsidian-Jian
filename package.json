@@ -1,6 +1,6 @@
 {
   "name": "obsidian-jian-workspace",
-  "version": "0.1.5",
+  "version": "2.0.0",
   "private": true,
   "description": "Jian (笺) - Local-first knowledge capture plugin for Obsidian",
   "workspaces": [
