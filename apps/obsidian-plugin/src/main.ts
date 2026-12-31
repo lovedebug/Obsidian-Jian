@@ -256,6 +256,17 @@ export default class JianPlugin extends Plugin {
       () => this.settings,
       this.highlightPopover,
       () => this.openReleaseNotes(),
+      (view, explicitDomRange) => {
+        void promptAddAnnotationForView(
+          this.app,
+          this.settings,
+          this.annotationIndex,
+          this.annotationWriter,
+          view,
+          explicitDomRange ? { explicitDomRange } : undefined,
+          () => this.refreshAnnotationViews(),
+        );
+      },
     );
 
     // Phase 3 Annotation Commands (zero hardcoded hotkeys per Obsidian guidelines)

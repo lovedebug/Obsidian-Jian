@@ -19,6 +19,7 @@ function populateCaptureMenu(
   getSettings: () => MarginSettings,
   popover: HighlightPopoverController,
   explicitDomRange?: Range,
+  onAddAnnotation?: (view: MarkdownView, explicitDomRange?: Range) => void,
 ): void {
   const settings = getSettings();
   const defaultFile = resolveDefaultTargetFile(app, settings);
@@ -72,6 +73,17 @@ function populateCaptureMenu(
         void runHighlightAndPopover(app, view, getSettings, popover, explicitDomRange);
       });
   });
+
+  if (onAddAnnotation) {
+    menu.addItem((item) => {
+      item
+        .setTitle(t('menu.addAnnotation'))
+        .setIcon('pencil')
+        .onClick(() => {
+          onAddAnnotation(view, explicitDomRange);
+        });
+    });
+  }
 }
 
 async function runHighlightAndPopover(
@@ -113,6 +125,7 @@ export function registerCaptureCommandsAndMenus(
   getSettings: () => MarginSettings,
   popover: HighlightPopoverController,
   openReleaseNotes: () => void,
+  onAddAnnotation?: (view: MarkdownView, explicitDomRange?: Range) => void,
 ): void {
   const { app } = plugin;
 
@@ -175,7 +188,7 @@ export function registerCaptureCommandsAndMenus(
       if (!(info instanceof MarkdownView) || !info.file) return;
       if (!isPathAllowedByWhitelist(info.file.path, getSettings().sourceFolderWhitelist)) return;
       menu.addSeparator();
-      populateCaptureMenu(app, menu, info, getSettings, popover);
+      populateCaptureMenu(app, menu, info, getSettings, popover, undefined, onAddAnnotation);
     }),
   );
 
@@ -199,7 +212,15 @@ export function registerCaptureCommandsAndMenus(
 
     event.preventDefault();
     const menu = new Menu();
-    populateCaptureMenu(app, menu, view, getSettings, popover, range.cloneRange());
+    populateCaptureMenu(
+      app,
+      menu,
+      view,
+      getSettings,
+      popover,
+      range.cloneRange(),
+      onAddAnnotation,
+    );
     menu.showAtMouseEvent(event);
   });
 }
