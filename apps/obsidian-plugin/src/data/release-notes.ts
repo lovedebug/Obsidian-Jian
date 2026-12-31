@@ -12,6 +12,20 @@ export interface ReleaseNoteEntry {
  */
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '2.0.1',
+    date: '2026-12-31',
+    highlights: {
+      en: [
+        'Updated README and Chinese README with a complete guide to all Jian 2.0 features, templates, and annotation workflows.',
+        'Adopted official Obsidian Stylelint rules (stylelint-config-obsidianmd) and resolved all CSS warnings and !important overrides for cleaner theme compatibility.',
+      ],
+      zh: [
+        '全面更新中英文 README，完整呈现 Jian 2.0 的跨段摘录、批注卡片、桌面浮层与移动端原生编辑等全部功能。',
+        '接入 Obsidian 官方 CSS 规范检查（stylelint-config-obsidianmd），清零所有 CSS 兼容性警告与 !important 覆盖，提升多主题兼容性。',
+      ],
+    },
+  },
+  {
     version: '2.0.0',
     date: '2026-12-31',
     highlights: {

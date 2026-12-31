@@ -2,6 +2,16 @@
 
 All notable changes to **Jian (笺)** will be documented in this file.
 
+## [2.0.1] - 2026-12-31
+
+### 🇨🇳 中文更新说明
+- 📖 **全面更新中英文 README 文档**：完整介绍 Jian (笺) 2.0 的跨段高亮、本地优先批注（`*.jian.md` 原生 Callout 卡片）、桌面端可拖动浮层与移动端原生编辑、3 套摘录预设与微标样式、以及 Rust/WASM 性能架构。
+- 🎨 **全面符合 Obsidian 官方 CSS 审核规范（0 Warning）**：接入官方 `stylelint-config-obsidianmd`（`--max-warnings 0`），移除全部 `!important` 与浏览器部分兼容属性告警，改用更高权重作用域选择器与更兼容的虚线下划线样式。
+
+### 🇬🇧 English Release Notes
+- 📖 **Updated Bilingual README (`README.md` & `README.zh-CN.md`)**: Documented the complete Jian 2.0 feature set including cross-paragraph capture, local-first Callout-card annotations (`*.jian.md`), draggable desktop popover & native mobile editing, 3 excerpt presets & badge styles, and the Rust/WASM performance engine.
+- 🎨 **Zero-Warning Obsidian CSS Compliance**: Integrated official `stylelint-config-obsidianmd` (`--max-warnings 0`), eliminated all `!important` declarations and partial-support CSS warnings, and standardized kebab-case badge classes.
+
 ## [2.0.0] - 2026-12-31
 
 ### Added
