@@ -1,6 +1,6 @@
 {
   "name": "jian-obsidian-plugin",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "private": true,
   "scripts": {
     "dev": "node esbuild.config.mjs",

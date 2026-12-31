@@ -12,6 +12,20 @@ export interface ReleaseNoteEntry {
  */
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '2.0.2',
+    date: '2026-12-31',
+    highlights: {
+      en: [
+        'Improved popout window compatibility using activeDocument, Obsidian createSpan/createDiv helpers, and cross-window-safe DOM checks.',
+        'Resolved all remaining Obsidian Community Directory ESLint warnings and enabled strict zero-warning checks for both TypeScript and CSS.',
+      ],
+      zh: [
+        '全面增强独立弹出窗口（Popout Window）兼容性：统一使用 activeDocument、Obsidian 原生 createSpan/createDiv 与跨窗口安全 DOM 检测。',
+        '清零全部 Obsidian 官方审核 ESLint 告警，并对 TypeScript 与 CSS 开启严格零警告检查。',
+      ],
+    },
+  },
+  {
     version: '2.0.1',
     date: '2026-12-31',
     highlights: {

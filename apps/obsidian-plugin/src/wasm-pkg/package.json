@@ -2,7 +2,7 @@
   "name": "jian-wasm",
   "type": "module",
   "description": "WebAssembly bindings for jian-core.",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "license": "SEE LICENSE IN ../../LICENSE",
   "repository": {
     "type": "git",
