@@ -2,6 +2,23 @@
 
 All notable changes to **Jian (笺)** will be documented in this file.
 
+## [2.0.0] - 2026-12-31
+
+### Added
+- **Local-First Annotations (`*.jian.md`)**: Attach multiple Markdown notes (supporting multi-paragraph prose, lists, and fenced code blocks) to any single- or cross-paragraph highlight. Notes are stored cleanly in `Annotations/<Note Name>.jian.md` using a comment-free, one-highlight-per-Callout-card layout (`> [!quote]`) with two-way `obsidian://jian` jump-back links.
+- **Draggable Desktop Thread Popover & Native Mobile Editing**: Click any annotation badge beside a highlight or excerpt to view, add, edit, or delete notes inline in a draggable floating thread card on desktop; on mobile, creating a note jumps straight into Obsidian's native Markdown editor at the exact note line.
+- **Context Menu & Highlight Management**: Added "Add annotation" to both Editing and Reading View right-click menus, plus one-click "Remove highlight" and "Remove highlight & delete annotations" actions.
+- **Cross-Note Excerpt Badge Linking**: Excerpts written to Daily Notes or any target note automatically display live annotation count badges that open the full annotation thread in place.
+- **Redesigned Excerpt Presets, Badge Styles & Live Settings Preview**: Built-in 3 excerpt presets ("Minimal inline", "Blockquote", "Callout card" with `{{section_link}}` support) plus customizable templates with a `[Preview | Source]` real-rendered preview in Settings, and 3 selectable annotation badge styles (Soft pill, Minimal dot, Inline text).
+
+### Performance
+- **Single-Pass Rust/WASM Batch Relocation**: Replaced per-highlight repeated full-document scans with a single-pass batch relocation algorithm in `jian-core`, dramatically reducing relocation and indexing overhead on long notes.
+- **Native CodeMirror 6 Inline Widget Badges**: Migrated Live Preview badges from absolute DOM overlays to CM6 `ViewPlugin` + `Decoration.widget`, eliminating scroll/resize relayout jitter, fullscreen drift, and text overlap.
+- **Incremental In-Memory Annotation Index**: Maintains `AnnotationIndex` incrementally on `Vault` file events without re-reading untouched annotation files from disk, and fixes inline Markdown normalization (bold/italic/code/links inside `==...==`) for accurate badge matching.
+
+### Changed
+- **Breaking (Pre-release `*.jian.md` Format)**: Finalized `*.jian.md` on the clean Callout-card format without HTML comments. Any early pre-release test `*.jian.md` files should be regenerated; all V1 Daily Note / target note excerpt links remain fully compatible.
+
 ## [0.1.5] - 2026-12-24
 
 ### Changed
