@@ -51,11 +51,10 @@ export class AnnotationThreadPopover {
     this.hide();
     this.draggedPos = null;
 
-    const el = document.createElement('div');
-    el.className = 'jian-ann-thread-popover';
-    el.setAttribute('role', 'dialog');
-    el.setAttribute('aria-label', t('annotation.modal.newTitle'));
-    document.body.appendChild(el);
+    const el = activeDocument.body.createDiv({
+      cls: 'jian-ann-thread-popover',
+      attr: { role: 'dialog', 'aria-label': t('annotation.modal.newTitle') },
+    });
     this.containerEl = el;
 
     const inner = el.createDiv({ cls: 'jian-thread-inner' });
@@ -213,11 +212,10 @@ export class AnnotationThreadPopover {
     this.editingNoteId = null;
     this.draggedPos = null;
 
-    const el = document.createElement('div');
-    el.className = 'jian-ann-thread-popover';
-    el.setAttribute('role', 'dialog');
-    el.setAttribute('aria-label', t('annotation.popover.title'));
-    document.body.appendChild(el);
+    const el = activeDocument.body.createDiv({
+      cls: 'jian-ann-thread-popover',
+      attr: { role: 'dialog', 'aria-label': t('annotation.popover.title') },
+    });
     this.containerEl = el;
 
     this.renderComponent = new Component();
@@ -255,9 +253,10 @@ export class AnnotationThreadPopover {
       const target = ev.target as Node | null;
       if (!target || !this.containerEl) return;
       if (this.containerEl.contains(target)) return;
-      if (target instanceof HTMLElement) {
+      if (target.nodeType === Node.ELEMENT_NODE) {
+        const el = target as HTMLElement;
         // Keep popover alive while a modal (e.g. expanded multi-line editor) is open
-        if (target.closest('.modal-container') || target.closest('.jian-ann-badge')) {
+        if (el.closest('.modal-container') || el.closest('.jian-ann-badge')) {
           return;
         }
       }
@@ -278,21 +277,21 @@ export class AnnotationThreadPopover {
 
     window.setTimeout(() => {
       if (this.outsideClickHandler) {
-        document.addEventListener('mousedown', this.outsideClickHandler, true);
+        activeDocument.addEventListener('mousedown', this.outsideClickHandler, true);
       }
       if (this.keydownHandler) {
-        document.addEventListener('keydown', this.keydownHandler, true);
+        activeDocument.addEventListener('keydown', this.keydownHandler, true);
       }
     }, 0);
   }
 
   private detachGlobalListeners(): void {
     if (this.outsideClickHandler) {
-      document.removeEventListener('mousedown', this.outsideClickHandler, true);
+      activeDocument.removeEventListener('mousedown', this.outsideClickHandler, true);
       this.outsideClickHandler = null;
     }
     if (this.keydownHandler) {
-      document.removeEventListener('keydown', this.keydownHandler, true);
+      activeDocument.removeEventListener('keydown', this.keydownHandler, true);
       this.keydownHandler = null;
     }
   }
@@ -416,8 +415,7 @@ export class AnnotationThreadPopover {
       if (seq !== this.renderSeq) return;
     }
 
-    const staging = document.createElement('div');
-    staging.className = 'jian-thread-inner';
+    const staging = createDiv({ cls: 'jian-thread-inner' });
 
     // 1. Header (draggable handle: count + ghost "Full sidebar" + Close; no redundant quote repetition)
     const header = staging.createDiv({ cls: 'jian-thread-header' });

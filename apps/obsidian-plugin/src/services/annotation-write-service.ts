@@ -13,7 +13,6 @@ import {
   AnnotationNote,
   ExcerptRef,
   LegacyBindCandidate,
-  SelectionGroup,
   SelectionResolution,
   TextEdit,
   ensureWasmReady,

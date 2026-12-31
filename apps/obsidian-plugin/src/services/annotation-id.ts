@@ -2,7 +2,7 @@ const BASE36_ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyz';
 
 function randomBase36(length: number): string {
   const bytes = new Uint8Array(length);
-  globalThis.crypto.getRandomValues(bytes);
+  crypto.getRandomValues(bytes);
   let out = '';
   for (let i = 0; i < length; i++) {
     out += BASE36_ALPHABET[bytes[i] % 36];

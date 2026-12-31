@@ -219,7 +219,9 @@ export class HighlightPopoverController {
     if (!view || !view.file) return;
     if (!isPathAllowedByWhitelist(view.file.path, settings.sourceFolderWhitelist)) return;
 
-    const targetEl = event.target instanceof Element ? event.target : null;
+    const rawTarget = event.target as Node | null;
+    const targetEl =
+      rawTarget && rawTarget.nodeType === Node.ELEMENT_NODE ? (rawTarget as Element) : null;
     if (!targetEl) return;
 
     if (view.getMode() === 'preview') {
